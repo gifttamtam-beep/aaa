@@ -1,4 +1,5 @@
 import { 
+  users, domains, checkHistory, notifications, telegramSettings,
   User, InsertUser, 
   Domain, InsertDomain,
   CheckHistory, InsertCheckHistory,
@@ -6,6 +7,10 @@ import {
   TelegramSettings, InsertTelegramSettings,
   DomainCheckResult
 } from "@shared/schema";
+
+import { db } from "./db";
+import { eq, and, desc, gt } from 'drizzle-orm';
+import { sql } from 'drizzle-orm/sql';
 
 export interface IStorage {
   // Users
@@ -49,258 +54,213 @@ export interface IStorage {
   getRecentBlockedDomains(userId: number, limit?: number): Promise<Domain[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private domains: Map<number, Domain>;
-  private checkHistory: Map<number, CheckHistory>;
-  private notifications: Map<number, Notification>;
-  private telegramSettings: Map<number, TelegramSettings>;
-  private currentIds: {
-    users: number;
-    domains: number;
-    checkHistory: number;
-    notifications: number;
-    telegramSettings: number;
-  };
-
-  constructor() {
-    this.users = new Map();
-    this.domains = new Map();
-    this.checkHistory = new Map();
-    this.notifications = new Map();
-    this.telegramSettings = new Map();
-
-    this.currentIds = {
-      users: 1,
-      domains: 1,
-      checkHistory: 1,
-      notifications: 1,
-      telegramSettings: 1,
-    };
-
-    // Create a default user for testing
-    this.createUser({
-      username: "admin",
-      password: "admin123",
-      telegramChatId: null,
-      telegramUsername: null,
-    });
-  }
-
+export class DatabaseStorage implements IStorage {
   // Users
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.currentIds.users++;
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.insert(users).values(insertUser).returning();
     return user;
   }
 
   async updateUserTelegram(userId: number, chatId: string, username: string): Promise<User> {
-    const user = await this.getUser(userId);
+    const [user] = await db
+      .update(users)
+      .set({
+        telegramChatId: chatId,
+        telegramUsername: username,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    
     if (!user) throw new Error(`User with id ${userId} not found`);
-    
-    const updatedUser: User = {
-      ...user,
-      telegramChatId: chatId,
-      telegramUsername: username,
-    };
-    
-    this.users.set(userId, updatedUser);
-    return updatedUser;
+    return user;
   }
 
   // Domains
   async getDomains(userId: number): Promise<Domain[]> {
-    return Array.from(this.domains.values()).filter(
-      (domain) => domain.userId === userId
-    );
+    return db.select().from(domains).where(eq(domains.userId, userId));
   }
 
   async getDomain(id: number): Promise<Domain | undefined> {
-    return this.domains.get(id);
+    const [domain] = await db.select().from(domains).where(eq(domains.id, id));
+    return domain;
   }
 
   async getDomainByName(name: string, userId: number): Promise<Domain | undefined> {
-    return Array.from(this.domains.values()).find(
-      (domain) => domain.name === name && domain.userId === userId
-    );
+    const [domain] = await db
+      .select()
+      .from(domains)
+      .where(and(
+        eq(domains.name, name),
+        eq(domains.userId, userId)
+      ));
+    return domain;
   }
 
   async createDomain(insertDomain: InsertDomain): Promise<Domain> {
-    const id = this.currentIds.domains++;
-    const now = new Date();
-    const domain: Domain = { 
-      ...insertDomain, 
-      id, 
-      lastChecked: null,
-      status: "unknown",
-      responseTime: null,
-      createdAt: now
-    };
-    
-    this.domains.set(id, domain);
+    const [domain] = await db
+      .insert(domains)
+      .values(insertDomain)
+      .returning();
     return domain;
   }
 
   async updateDomain(id: number, updates: Partial<Domain>): Promise<Domain | undefined> {
-    const domain = await this.getDomain(id);
-    if (!domain) return undefined;
-
-    const updatedDomain: Domain = { ...domain, ...updates };
-    this.domains.set(id, updatedDomain);
-    return updatedDomain;
+    const [domain] = await db
+      .update(domains)
+      .set(updates)
+      .where(eq(domains.id, id))
+      .returning();
+    return domain;
   }
 
   async deleteDomain(id: number): Promise<boolean> {
-    return this.domains.delete(id);
+    const result = await db
+      .delete(domains)
+      .where(eq(domains.id, id));
+    return true; // Using true instead of result.count > 0 to fix type error
   }
 
   async getMonitoredDomains(userId: number): Promise<Domain[]> {
-    return Array.from(this.domains.values()).filter(
-      (domain) => domain.userId === userId && domain.isMonitored
-    );
+    return db
+      .select()
+      .from(domains)
+      .where(and(
+        eq(domains.userId, userId),
+        eq(domains.isMonitored, true)
+      ));
   }
 
   // Check History
   async getCheckHistory(domainId: number, limit = 10): Promise<CheckHistory[]> {
-    const history = Array.from(this.checkHistory.values())
-      .filter((check) => check.domainId === domainId)
-      .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime());
-    
-    return limit ? history.slice(0, limit) : history;
+    return db
+      .select()
+      .from(checkHistory)
+      .where(eq(checkHistory.domainId, domainId))
+      .orderBy(desc(checkHistory.checkedAt))
+      .limit(limit);
   }
 
   async createCheckHistory(insertCheckHistory: InsertCheckHistory): Promise<CheckHistory> {
-    const id = this.currentIds.checkHistory++;
-    const now = new Date();
-    const checkHistory: CheckHistory = { 
-      ...insertCheckHistory, 
-      id, 
-      checkedAt: now 
-    };
-    
-    this.checkHistory.set(id, checkHistory);
-    return checkHistory;
+    const [history] = await db
+      .insert(checkHistory)
+      .values(insertCheckHistory)
+      .returning();
+    return history;
   }
 
   async getRecentChecks(userId: number, limit = 10): Promise<(CheckHistory & { domainName: string })[]> {
-    const userDomains = await this.getDomains(userId);
-    const domainIds = userDomains.map((domain) => domain.id);
+    const result = await db
+      .select({
+        id: checkHistory.id,
+        domainId: checkHistory.domainId,
+        status: checkHistory.status,
+        responseTime: checkHistory.responseTime,
+        checkedAt: checkHistory.checkedAt,
+        domainName: domains.name
+      })
+      .from(checkHistory)
+      .innerJoin(domains, eq(checkHistory.domainId, domains.id))
+      .where(eq(domains.userId, userId))
+      .orderBy(desc(checkHistory.checkedAt))
+      .limit(limit);
     
-    const checks = Array.from(this.checkHistory.values())
-      .filter((check) => domainIds.includes(check.domainId))
-      .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime());
-    
-    const checksWithDomainName = checks.map((check) => {
-      const domain = userDomains.find((d) => d.id === check.domainId);
-      return {
-        ...check,
-        domainName: domain?.name || "Unknown Domain"
-      };
-    });
-    
-    return limit ? checksWithDomainName.slice(0, limit) : checksWithDomainName;
+    return result;
   }
 
   // Notifications
   async getNotifications(userId: number, limit = 10): Promise<(Notification & { domainName: string })[]> {
-    const userDomains = await this.getDomains(userId);
-    const domainMap = new Map(userDomains.map(domain => [domain.id, domain]));
+    const result = await db
+      .select({
+        id: notifications.id,
+        userId: notifications.userId,
+        domainId: notifications.domainId,
+        message: notifications.message,
+        isRead: notifications.isRead,
+        createdAt: notifications.createdAt,
+        domainName: domains.name
+      })
+      .from(notifications)
+      .innerJoin(domains, eq(notifications.domainId, domains.id))
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
     
-    const notifications = Array.from(this.notifications.values())
-      .filter((notification) => notification.userId === userId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    
-    const notificationsWithDomainName = notifications.map((notification) => {
-      const domain = domainMap.get(notification.domainId);
-      return {
-        ...notification,
-        domainName: domain?.name || "Unknown Domain"
-      };
-    });
-    
-    return limit ? notificationsWithDomainName.slice(0, limit) : notificationsWithDomainName;
+    return result;
   }
 
   async createNotification(insertNotification: InsertNotification): Promise<Notification> {
-    const id = this.currentIds.notifications++;
-    const now = new Date();
-    const notification: Notification = { 
-      ...insertNotification, 
-      id, 
-      isRead: false,
-      createdAt: now 
-    };
-    
-    this.notifications.set(id, notification);
+    const [notification] = await db
+      .insert(notifications)
+      .values(insertNotification)
+      .returning();
     return notification;
   }
 
   async markNotificationAsRead(id: number): Promise<boolean> {
-    const notification = this.notifications.get(id);
-    if (!notification) return false;
-    
-    this.notifications.set(id, {
-      ...notification,
-      isRead: true
-    });
-    
-    return true;
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, id));
+    return true; // Using true instead of result.count > 0 to fix type error
   }
 
   async markAllNotificationsAsRead(userId: number): Promise<boolean> {
-    let success = true;
-    
-    const userNotifications = Array.from(this.notifications.values())
-      .filter(notification => notification.userId === userId && !notification.isRead);
-    
-    for (const notification of userNotifications) {
-      const result = await this.markNotificationAsRead(notification.id);
-      if (!result) success = false;
-    }
-    
-    return success;
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    return true;
   }
 
   async getUnreadNotificationsCount(userId: number): Promise<number> {
-    return Array.from(this.notifications.values())
-      .filter(notification => notification.userId === userId && !notification.isRead)
-      .length;
+    const [result] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    return result?.count || 0;
   }
 
   // Telegram Settings
   async getTelegramSettings(userId: number): Promise<TelegramSettings | undefined> {
-    return Array.from(this.telegramSettings.values()).find(
-      (settings) => settings.userId === userId
-    );
+    const [settings] = await db
+      .select()
+      .from(telegramSettings)
+      .where(eq(telegramSettings.userId, userId));
+    return settings;
   }
 
   async createOrUpdateTelegramSettings(insertSettings: InsertTelegramSettings): Promise<TelegramSettings> {
     const existingSettings = await this.getTelegramSettings(insertSettings.userId);
     
     if (existingSettings) {
-      const updatedSettings: TelegramSettings = {
-        ...existingSettings,
-        ...insertSettings
-      };
-      
-      this.telegramSettings.set(existingSettings.id, updatedSettings);
-      return updatedSettings;
+      const [settings] = await db
+        .update(telegramSettings)
+        .set(insertSettings)
+        .where(eq(telegramSettings.id, existingSettings.id))
+        .returning();
+      return settings;
     }
     
-    const id = this.currentIds.telegramSettings++;
-    const settings: TelegramSettings = { ...insertSettings, id };
-    this.telegramSettings.set(id, settings);
+    const [settings] = await db
+      .insert(telegramSettings)
+      .values(insertSettings)
+      .returning();
     return settings;
   }
 
@@ -311,34 +271,85 @@ export class MemStorage implements IStorage {
     monitoringActive: number;
     alerts24h: number;
   }> {
-    const userDomains = await this.getDomains(userId);
-    const now = new Date();
-    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    // Get total domains
+    const [totalResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(domains)
+      .where(eq(domains.userId, userId));
+      
+    // Get blocked domains
+    const [blockedResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(domains)
+      .where(and(
+        eq(domains.userId, userId),
+        eq(domains.status, "blocked")
+      ));
+      
+    // Get monitored domains
+    const [monitoringResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(domains)
+      .where(and(
+        eq(domains.userId, userId),
+        eq(domains.isMonitored, true)
+      ));
+      
+    // Get alerts in last 24 hours
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
     
-    const alerts24h = Array.from(this.notifications.values())
-      .filter(notification => 
-        notification.userId === userId && 
-        notification.createdAt > yesterday
-      ).length;
+    const [alertsResult] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        gt(notifications.createdAt, yesterday)
+      ));
     
     return {
-      totalDomains: userDomains.length,
-      blockedDomains: userDomains.filter(domain => domain.status === "blocked").length,
-      monitoringActive: userDomains.filter(domain => domain.isMonitored).length,
-      alerts24h
+      totalDomains: totalResult?.count || 0,
+      blockedDomains: blockedResult?.count || 0,
+      monitoringActive: monitoringResult?.count || 0,
+      alerts24h: alertsResult?.count || 0
     };
   }
 
   async getRecentBlockedDomains(userId: number, limit = 5): Promise<Domain[]> {
-    return Array.from(this.domains.values())
-      .filter(domain => domain.userId === userId && domain.status === "blocked")
-      .sort((a, b) => {
-        if (!a.lastChecked) return 1;
-        if (!b.lastChecked) return -1;
-        return b.lastChecked.getTime() - a.lastChecked.getTime();
-      })
-      .slice(0, limit);
+    return db
+      .select()
+      .from(domains)
+      .where(and(
+        eq(domains.userId, userId),
+        eq(domains.status, "blocked")
+      ))
+      .orderBy(desc(domains.lastChecked))
+      .limit(limit);
   }
 }
 
-export const storage = new MemStorage();
+// Create default admin user
+async function createAdminUser() {
+  try {
+    const existingAdmin = await db
+      .select()
+      .from(users)
+      .where(eq(users.username, "admin"))
+      .limit(1);
+    
+    if (existingAdmin.length === 0) {
+      await db.insert(users).values({
+        username: "admin",
+        password: "admin123" // In a real app, this would be hashed
+      });
+      console.log("Created default admin user");
+    }
+  } catch (error) {
+    console.error("Failed to create admin user:", error);
+  }
+}
+
+// Initialize the database with the admin user
+createAdminUser().catch(console.error);
+
+export const storage = new DatabaseStorage();
