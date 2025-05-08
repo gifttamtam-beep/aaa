@@ -13,8 +13,7 @@ import axios from "axios";
 
 const SESSION_SECRET = process.env.SESSION_SECRET || "nawala-checker-secret";
 
-// Mock Nawala checker function
-// In a real implementation, this would make a request to the Nawala checker API
+// Real Nawala checker function using the provided API
 async function checkDomain(domain: string): Promise<{
   status: "blocked" | "accessible" | "error";
   responseTime: number;
@@ -22,22 +21,26 @@ async function checkDomain(domain: string): Promise<{
   try {
     const startTime = Date.now();
     
-    // Simulate a check - in a real app, this would be a real check to the Nawala API
-    // For example:
-    // const response = await axios.get(`https://nawala-api.example/check?domain=${domain}`);
-    
-    // Simulating network request
-    await new Promise((resolve) => setTimeout(resolve, Math.random() * 300 + 100));
-    
-    // For demo purposes, we'll consider domains containing specific keywords as blocked
-    const blocked = /gambl|porn|judi|togel|poker/i.test(domain);
+    // Make a request to the Nawala API
+    const response = await axios.get(`https://check.skiddle.id/?domain=${domain}`);
     const responseTime = Date.now() - startTime;
     
-    return {
-      status: blocked ? "blocked" : "accessible",
-      responseTime
-    };
+    // Check if the response contains the domain and blocked status
+    if (response.data && response.data[domain] && typeof response.data[domain].blocked === 'boolean') {
+      const blocked = response.data[domain].blocked;
+      return {
+        status: blocked ? "blocked" : "accessible",
+        responseTime
+      };
+    } else {
+      // API returned unexpected format
+      return {
+        status: "error",
+        responseTime,
+      };
+    }
   } catch (error) {
+    console.error(`Error checking domain ${domain}:`, error);
     return {
       status: "error",
       responseTime: 0
