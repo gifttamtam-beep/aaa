@@ -1,0 +1,420 @@
+import type { Express, Request, Response } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { z } from "zod";
+import { 
+  insertDomainSchema, 
+  insertCheckHistorySchema, 
+  insertNotificationSchema, 
+  insertTelegramSettingsSchema,
+  domainCheckResultSchema
+} from "@shared/schema";
+import axios from "axios";
+
+const SESSION_SECRET = process.env.SESSION_SECRET || "nawala-checker-secret";
+
+// Mock Nawala checker function
+// In a real implementation, this would make a request to the Nawala checker API
+async function checkDomain(domain: string): Promise<{
+  status: "blocked" | "accessible" | "error";
+  responseTime: number;
+}> {
+  try {
+    const startTime = Date.now();
+    
+    // Simulate a check - in a real app, this would be a real check to the Nawala API
+    // For example:
+    // const response = await axios.get(`https://nawala-api.example/check?domain=${domain}`);
+    
+    // Simulating network request
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * 300 + 100));
+    
+    // For demo purposes, we'll consider domains containing specific keywords as blocked
+    const blocked = /gambl|porn|judi|togel|poker/i.test(domain);
+    const responseTime = Date.now() - startTime;
+    
+    return {
+      status: blocked ? "blocked" : "accessible",
+      responseTime
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      responseTime: 0
+    };
+  }
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+  
+  // Authentication middleware (simplified)
+  // In a real application, you would use a proper authentication system
+  const authenticateUser = async (req: Request, res: Response, next: Function) => {
+    // For demo purposes, we're using a simple user with ID 1
+    const userId = 1;
+    const user = await storage.getUser(userId);
+    
+    if (!user) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    req.body.userId = userId;
+    next();
+  };
+  
+  // API routes
+  app.use("/api", authenticateUser);
+  
+  // Dashboard stats
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const stats = await storage.getDashboardStats(userId);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching dashboard stats" });
+    }
+  });
+  
+  // Get recent blocked domains
+  app.get("/api/dashboard/recent-blocked", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const domains = await storage.getRecentBlockedDomains(userId);
+      res.json(domains);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching recent blocked domains" });
+    }
+  });
+  
+  // Get all domains
+  app.get("/api/domains", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const domains = await storage.getDomains(userId);
+      res.json(domains);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching domains" });
+    }
+  });
+  
+  // Get a single domain
+  app.get("/api/domains/:id", async (req, res) => {
+    try {
+      const domainId = parseInt(req.params.id);
+      const domain = await storage.getDomain(domainId);
+      
+      if (!domain) {
+        return res.status(404).json({ message: "Domain not found" });
+      }
+      
+      // Check if the domain belongs to the user
+      if (domain.userId !== req.body.userId) {
+        return res.status(403).json({ message: "Not authorized to access this domain" });
+      }
+      
+      res.json(domain);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching domain" });
+    }
+  });
+  
+  // Create a domain
+  app.post("/api/domains", async (req, res) => {
+    try {
+      const parsedBody = insertDomainSchema.parse({
+        ...req.body,
+        name: req.body.name.toLowerCase().trim()
+      });
+      
+      // Check if domain already exists for this user
+      const existingDomain = await storage.getDomainByName(parsedBody.name, parsedBody.userId);
+      if (existingDomain) {
+        return res.status(400).json({ message: "Domain already exists" });
+      }
+      
+      const domain = await storage.createDomain(parsedBody);
+      res.status(201).json(domain);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid domain data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Error creating domain" });
+    }
+  });
+  
+  // Update a domain
+  app.patch("/api/domains/:id", async (req, res) => {
+    try {
+      const domainId = parseInt(req.params.id);
+      const domain = await storage.getDomain(domainId);
+      
+      if (!domain) {
+        return res.status(404).json({ message: "Domain not found" });
+      }
+      
+      // Check if the domain belongs to the user
+      if (domain.userId !== req.body.userId) {
+        return res.status(403).json({ message: "Not authorized to update this domain" });
+      }
+      
+      const updatedDomain = await storage.updateDomain(domainId, req.body);
+      res.json(updatedDomain);
+    } catch (error) {
+      res.status(500).json({ message: "Error updating domain" });
+    }
+  });
+  
+  // Delete a domain
+  app.delete("/api/domains/:id", async (req, res) => {
+    try {
+      const domainId = parseInt(req.params.id);
+      const domain = await storage.getDomain(domainId);
+      
+      if (!domain) {
+        return res.status(404).json({ message: "Domain not found" });
+      }
+      
+      // Check if the domain belongs to the user
+      if (domain.userId !== req.body.userId) {
+        return res.status(403).json({ message: "Not authorized to delete this domain" });
+      }
+      
+      await storage.deleteDomain(domainId);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Error deleting domain" });
+    }
+  });
+  
+  // Check a domain
+  app.post("/api/check", async (req, res) => {
+    try {
+      const { domains } = req.body;
+      const userId = req.body.userId;
+      
+      if (!domains || !Array.isArray(domains) || domains.length === 0) {
+        return res.status(400).json({ message: "No domains provided" });
+      }
+      
+      if (domains.length > 10) {
+        return res.status(400).json({ message: "Maximum 10 domains allowed per check" });
+      }
+      
+      const results = [];
+      
+      for (const domainName of domains) {
+        // Check if the domain is valid
+        if (typeof domainName !== 'string' || !domainName.trim()) {
+          results.push({
+            name: domainName,
+            status: "error",
+            message: "Invalid domain name"
+          });
+          continue;
+        }
+        
+        const normalizedDomain = domainName.toLowerCase().trim();
+        
+        // Check the domain against Nawala
+        const checkResult = await checkDomain(normalizedDomain);
+        
+        // Find or create the domain in our database
+        let domain = await storage.getDomainByName(normalizedDomain, userId);
+        
+        if (!domain) {
+          domain = await storage.createDomain({
+            name: normalizedDomain,
+            userId,
+            isMonitored: false
+          });
+        }
+        
+        // Update the domain status
+        await storage.updateDomain(domain.id, {
+          status: checkResult.status,
+          lastChecked: new Date(),
+          responseTime: checkResult.responseTime
+        });
+        
+        // Create check history
+        await storage.createCheckHistory({
+          domainId: domain.id,
+          status: checkResult.status,
+          responseTime: checkResult.responseTime
+        });
+        
+        // If the domain was blocked and it wasn't before, create a notification
+        if (checkResult.status === "blocked" && domain.status !== "blocked") {
+          await storage.createNotification({
+            userId,
+            domainId: domain.id,
+            message: `Domain ${normalizedDomain} is now blocked by Nawala`
+          });
+        }
+        
+        results.push({
+          name: normalizedDomain,
+          status: checkResult.status,
+          responseTime: checkResult.responseTime,
+          checkedAt: new Date()
+        });
+      }
+      
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ message: "Error checking domains" });
+    }
+  });
+  
+  // Get check history for a domain
+  app.get("/api/domains/:id/history", async (req, res) => {
+    try {
+      const domainId = parseInt(req.params.id);
+      const domain = await storage.getDomain(domainId);
+      
+      if (!domain) {
+        return res.status(404).json({ message: "Domain not found" });
+      }
+      
+      // Check if the domain belongs to the user
+      if (domain.userId !== req.body.userId) {
+        return res.status(403).json({ message: "Not authorized to access this domain's history" });
+      }
+      
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const history = await storage.getCheckHistory(domainId, limit);
+      
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching check history" });
+    }
+  });
+  
+  // Get recent checks
+  app.get("/api/history/recent", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const checks = await storage.getRecentChecks(userId, limit);
+      
+      res.json(checks);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching recent checks" });
+    }
+  });
+  
+  // Get notifications
+  app.get("/api/notifications", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+      const notifications = await storage.getNotifications(userId, limit);
+      
+      res.json(notifications);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching notifications" });
+    }
+  });
+  
+  // Mark notification as read
+  app.patch("/api/notifications/:id/read", async (req, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      const success = await storage.markNotificationAsRead(notificationId);
+      
+      if (!success) {
+        return res.status(404).json({ message: "Notification not found" });
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Error marking notification as read" });
+    }
+  });
+  
+  // Mark all notifications as read
+  app.patch("/api/notifications/read-all", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const success = await storage.markAllNotificationsAsRead(userId);
+      
+      res.status(success ? 204 : 500).send();
+    } catch (error) {
+      res.status(500).json({ message: "Error marking notifications as read" });
+    }
+  });
+  
+  // Get unread notifications count
+  app.get("/api/notifications/unread-count", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const count = await storage.getUnreadNotificationsCount(userId);
+      
+      res.json({ count });
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching unread notifications count" });
+    }
+  });
+  
+  // Get Telegram settings
+  app.get("/api/telegram/settings", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const settings = await storage.getTelegramSettings(userId);
+      
+      if (!settings) {
+        // Return default settings if none exist
+        return res.json({
+          userId,
+          notifyBlocked: true,
+          notifyUnblocked: true,
+          dailySummary: true
+        });
+      }
+      
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Error fetching Telegram settings" });
+    }
+  });
+  
+  // Update Telegram settings
+  app.post("/api/telegram/settings", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const parsedBody = insertTelegramSettingsSchema.parse({
+        ...req.body,
+        userId
+      });
+      
+      const settings = await storage.createOrUpdateTelegramSettings(parsedBody);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid settings data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Error updating Telegram settings" });
+    }
+  });
+  
+  // Connect Telegram
+  app.post("/api/telegram/connect", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const { chatId, username } = req.body;
+      
+      if (!chatId || !username) {
+        return res.status(400).json({ message: "Chat ID and username are required" });
+      }
+      
+      const user = await storage.updateUserTelegram(userId, chatId, username);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Error connecting Telegram account" });
+    }
+  });
+  
+  return httpServer;
+}

@@ -1,0 +1,132 @@
+import { useLocation } from "wouter";
+import { useSidebar } from "@/context/SidebarContext";
+import { useTheme } from "@/components/ui/theme-provider";
+import { useQuery } from "@tanstack/react-query";
+import { Menu, Search, Bell, Moon, Sun, ChevronDown, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+const Navbar = () => {
+  const [location] = useLocation();
+  const { toggleSidebar } = useSidebar();
+  const { theme, setTheme } = useTheme();
+  
+  // Get unread notifications count
+  const { data: notificationsData } = useQuery({
+    queryKey: ['/api/notifications/unread-count'],
+    staleTime: 1000 * 60, // 1 minute
+  });
+  
+  const unreadCount = notificationsData?.count || 0;
+  
+  // Determine page title based on current location
+  const getPageTitle = () => {
+    switch (location) {
+      case "/":
+        return "Dashboard";
+      case "/domains":
+        return "Domain List";
+      case "/checker":
+        return "Manual Checker";
+      case "/monitoring":
+        return "Auto Monitoring";
+      case "/history":
+        return "History";
+      case "/notifications":
+        return "Notifications";
+      case "/telegram":
+        return "Telegram Bot";
+      case "/settings":
+        return "Settings";
+      default:
+        return "Nawala Checker";
+    }
+  };
+
+  return (
+    <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
+      <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleSidebar}
+            className="lg:hidden text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mr-4"
+            aria-label="Toggle sidebar"
+          >
+            <Menu className="h-6 w-6" />
+          </Button>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{getPageTitle()}</h2>
+        </div>
+
+        <div className="flex items-center space-x-4">
+          {/* Search */}
+          <div className="hidden sm:block">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search className="h-4 w-4 text-gray-400" />
+              </div>
+              <Input
+                type="search"
+                placeholder="Search domains..."
+                className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-gray-50 dark:bg-gray-700 focus:ring-blue-500 focus:border-blue-500 dark:text-white"
+              />
+            </div>
+          </div>
+
+          {/* Notifications */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            aria-label="Notifications"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-red-500"></span>
+            )}
+          </Button>
+
+          {/* Dark mode toggle */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </Button>
+
+          {/* User Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="flex items-center space-x-2 p-1">
+                <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                  <User className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                </div>
+                <span className="hidden md:inline-block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Ahmad Rosyidi
+                </span>
+                <ChevronDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem>Profile</DropdownMenuItem>
+              <DropdownMenuItem>Settings</DropdownMenuItem>
+              <DropdownMenuItem>Logout</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </header>
+  );
+};
+
+export default Navbar;
