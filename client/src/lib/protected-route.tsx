@@ -1,8 +1,9 @@
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
-import { Redirect, Route, RouteProps } from "wouter";
+import { Redirect, Route } from "wouter";
 
-interface ProtectedRouteProps extends RouteProps {
+interface ProtectedRouteProps {
+  path: string;
   component: React.ComponentType;
 }
 
@@ -30,5 +31,9 @@ export function ProtectedRoute({
     );
   }
 
-  return <Route path={path} component={Component} />;
+  return (
+    <Route path={path}>
+      <Component />
+    </Route>
+  );
 }

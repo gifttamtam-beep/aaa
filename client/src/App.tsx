@@ -14,34 +14,52 @@ import NotificationsPage from "@/pages/NotificationsPage";
 import TelegramBotPage from "@/pages/TelegramBotPage";
 import SettingsPage from "@/pages/SettingsPage";
 import { SidebarProvider } from "@/context/SidebarContext";
+import { AuthProvider } from "@/hooks/use-auth";
+import { ProtectedRoute } from "@/lib/protected-route";
+import HomePage from "@/pages/home-page";
+import AuthPage from "@/pages/auth-page";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/domains" component={DomainListPage} />
-      <Route path="/checker" component={ManualCheckerPage} />
-      <Route path="/monitoring" component={MonitoringPage} />
-      <Route path="/history" component={HistoryPage} />
-      <Route path="/notifications" component={NotificationsPage} />
-      <Route path="/telegram" component={TelegramBotPage} />
-      <Route path="/settings" component={SettingsPage} />
+      {/* Public routes */}
+      <Route path="/" component={HomePage} />
+      <Route path="/auth" component={AuthPage} />
+      
+      {/* Protected routes */}
+      <ProtectedRoute path="/dashboard" component={Dashboard} />
+      <ProtectedRoute path="/domains" component={DomainListPage} />
+      <ProtectedRoute path="/checker" component={ManualCheckerPage} />
+      <ProtectedRoute path="/monitoring" component={MonitoringPage} />
+      <ProtectedRoute path="/history" component={HistoryPage} />
+      <ProtectedRoute path="/notifications" component={NotificationsPage} />
+      <ProtectedRoute path="/telegram" component={TelegramBotPage} />
+      <ProtectedRoute path="/settings" component={SettingsPage} />
+      
       <Route component={NotFound} />
     </Switch>
+  );
+}
+
+function ProtectedContent() {
+  return (
+    <SidebarProvider>
+      <TooltipProvider>
+        <DashboardLayout>
+          <Router />
+        </DashboardLayout>
+      </TooltipProvider>
+    </SidebarProvider>
   );
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <SidebarProvider>
-        <TooltipProvider>
-          <DashboardLayout>
-            <Toaster />
-            <Router />
-          </DashboardLayout>
-        </TooltipProvider>
-      </SidebarProvider>
+      <AuthProvider>
+        <Toaster />
+        <ProtectedContent />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -92,10 +92,10 @@ export function setupAuth(app: Express) {
       });
 
       // Log the user in
-      req.login(user, (err) => {
+      req.login(user, (err: any) => {
         if (err) return next(err);
-        const userResponse = { ...user };
-        delete userResponse.password; // Don't send password back to client
+        // Create a copy without the password
+        const { password, ...userResponse } = user;
         res.status(201).json(userResponse);
       });
     } catch (error) {
@@ -104,14 +104,14 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err, user, info) => {
+    passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
       if (!user) return res.status(401).json({ error: "Invalid username or password" });
       
-      req.login(user, (err) => {
+      req.login(user, (err: any) => {
         if (err) return next(err);
-        const userResponse = { ...user };
-        delete userResponse.password; // Don't send password back to client
+        // Create a copy without the password
+        const { password, ...userResponse } = user;
         res.status(200).json(userResponse);
       });
     })(req, res, next);
@@ -127,8 +127,8 @@ export function setupAuth(app: Express) {
   app.get("/api/user", (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ error: "Not authenticated" });
     
-    const userResponse = { ...req.user };
-    delete userResponse.password; // Don't send password back to client
+    // Create a copy without the password
+    const { password, ...userResponse } = req.user as SelectUser;
     res.json(userResponse);
   });
 
@@ -139,7 +139,7 @@ export function setupAuth(app: Express) {
   app.use("/api/notifications", ensureAuthenticated);
   app.use("/api/telegram", ensureAuthenticated);
 
-  function ensureAuthenticated(req, res, next) {
+  function ensureAuthenticated(req: Request, res: Response, next: Function) {
     if (req.isAuthenticated()) return next();
     return res.status(401).json({ error: "Not authenticated" });
   }
