@@ -10,8 +10,7 @@ import {
   domainCheckResultSchema
 } from "@shared/schema";
 import axios from "axios";
-
-const SESSION_SECRET = process.env.SESSION_SECRET || "nawala-checker-secret";
+import { setupAuth } from "./auth";
 
 // Real Nawala checker function using the provided API
 async function checkDomain(domain: string): Promise<{
@@ -51,23 +50,71 @@ async function checkDomain(domain: string): Promise<{
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
-  // Authentication middleware (simplified)
-  // In a real application, you would use a proper authentication system
-  const authenticateUser = async (req: Request, res: Response, next: Function) => {
-    // For demo purposes, we're using a simple user with ID 1
-    const userId = 1;
-    const user = await storage.getUser(userId);
-    
-    if (!user) {
-      return res.status(401).json({ message: "Unauthorized" });
+  // Set up authentication
+  setupAuth(app);
+  
+  // Allow public access to check API without authentication
+  app.post("/api/check/public", async (req, res) => {
+    try {
+      const { domains } = req.body;
+      
+      if (!domains || !Array.isArray(domains) || domains.length === 0) {
+        return res.status(400).json({ message: "No domains provided" });
+      }
+      
+      if (domains.length > 10) {
+        return res.status(400).json({ message: "Maximum 10 domains allowed per check" });
+      }
+      
+      const results = [];
+      
+      for (const domainName of domains) {
+        // Check if the domain is valid
+        if (typeof domainName !== 'string' || !domainName.trim()) {
+          results.push({
+            name: domainName,
+            status: "error",
+            message: "Invalid domain name"
+          });
+          continue;
+        }
+        
+        const normalizedDomain = domainName.toLowerCase().trim();
+        
+        // Check the domain against Nawala
+        const checkResult = await checkDomain(normalizedDomain);
+        
+        results.push({
+          name: normalizedDomain,
+          status: checkResult.status,
+          responseTime: checkResult.responseTime,
+          checkedAt: new Date()
+        });
+      }
+      
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ message: "Error checking domains" });
+    }
+  });
+  
+  // Authentication middleware for protected routes
+  const authenticateUser = (req: Request, res: Response, next: Function) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
     }
     
-    req.body.userId = userId;
+    req.body.userId = req.user.id;
     next();
   };
   
-  // API routes
-  app.use("/api", authenticateUser);
+  // API routes - protect all routes except for auth and public endpoints
+  app.use("/api/dashboard", authenticateUser);
+  app.use("/api/domains", authenticateUser);
+  app.use("/api/history", authenticateUser);
+  app.use("/api/notifications", authenticateUser);
+  app.use("/api/telegram", authenticateUser);
+  app.use("/api/check", authenticateUser);
   
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
