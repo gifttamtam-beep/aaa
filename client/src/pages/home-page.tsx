@@ -200,7 +200,10 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <Card>
               <CardHeader>
-                <CardTitle>Real-time Checking</CardTitle>
+                <CardTitle className="flex items-center">
+                  <ShieldCheck className="h-5 w-5 mr-2 text-blue-500" />
+                  Real-time Checking
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <p>Check domains against Nawala's Internet Positif filtering system in real-time to see if they're blocked in Indonesia.</p>
@@ -208,7 +211,10 @@ export default function HomePage() {
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>Monitoring System</CardTitle>
+                <CardTitle className="flex items-center">
+                  <Loader2 className="h-5 w-5 mr-2 text-blue-500" />
+                  Monitoring System
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <p>Create an account to continuously monitor your domains and receive alerts when their status changes.</p>
@@ -216,12 +222,230 @@ export default function HomePage() {
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>Telegram Notifications</CardTitle>
+                <CardTitle className="flex items-center">
+                  <Mail className="h-5 w-5 mr-2 text-blue-500" />
+                  Instant Notifications
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <p>Receive instant Telegram notifications when any of your monitored domains are blocked or unblocked.</p>
               </CardContent>
             </Card>
+          </div>
+        </div>
+      </section>
+      
+      {/* Pricing Section */}
+      <section className="py-16 px-4 bg-gray-50">
+        <div className="container mx-auto max-w-6xl">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold mb-4">Pilih Paket Berlangganan</h2>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+              Kami menawarkan berbagai paket untuk memenuhi kebutuhan pemantauan domain Anda dengan fitur yang berbeda
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* Basic Plan */}
+            <div className="bg-white rounded-xl shadow-lg overflow-hidden transition-transform hover:scale-105">
+              <div className="p-8 bg-gradient-to-br from-blue-50 to-blue-100">
+                <h3 className="text-xl font-bold text-gray-800 mb-2">Basic Plan</h3>
+                <div className="flex items-baseline">
+                  <span className="text-4xl font-bold text-blue-600">Rp99.000</span>
+                  <span className="text-gray-500 ml-2">/bulan</span>
+                </div>
+                <p className="mt-4 text-gray-600">Perfect for small businesses monitoring a few domains</p>
+              </div>
+              
+              <div className="p-8">
+                <ul className="space-y-3">
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>10 domain maksimum</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Pemeriksaan setiap 60 menit</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Email</span>
+                  </li>
+                  <li className="flex items-center text-gray-400">
+                    <div className="bg-gray-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Telegram</span>
+                  </li>
+                  <li className="flex items-center text-gray-400">
+                    <div className="bg-gray-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12"></path>
+                      </svg>
+                    </div>
+                    <span>API Access</span>
+                  </li>
+                </ul>
+                
+                <Link href="/auth">
+                  <Button className="w-full mt-8 bg-blue-600 hover:bg-blue-700">
+                    Daftar Sekarang
+                  </Button>
+                </Link>
+              </div>
+            </div>
+            
+            {/* Pro Plan */}
+            <div className="bg-white rounded-xl shadow-xl overflow-hidden transform scale-105 relative z-10 border-2 border-blue-500">
+              <div className="absolute top-0 right-0">
+                <div className="bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
+                  POPULER
+                </div>
+              </div>
+              
+              <div className="p-8 bg-gradient-to-br from-blue-500 to-blue-600">
+                <h3 className="text-xl font-bold text-white mb-2">Pro Plan</h3>
+                <div className="flex items-baseline">
+                  <span className="text-4xl font-bold text-white">Rp199.000</span>
+                  <span className="text-blue-100 ml-2">/bulan</span>
+                </div>
+                <p className="mt-4 text-blue-100">Ideal for medium businesses with frequent monitoring needs</p>
+              </div>
+              
+              <div className="p-8">
+                <ul className="space-y-3">
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>50 domain maksimum</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Pemeriksaan setiap 15 menit</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Email</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-blue-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Telegram</span>
+                  </li>
+                  <li className="flex items-center text-gray-400">
+                    <div className="bg-gray-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12"></path>
+                      </svg>
+                    </div>
+                    <span>API Access</span>
+                  </li>
+                </ul>
+                
+                <Link href="/auth">
+                  <Button className="w-full mt-8 bg-blue-600 hover:bg-blue-700">
+                    Daftar Sekarang
+                  </Button>
+                </Link>
+              </div>
+            </div>
+            
+            {/* Enterprise Plan */}
+            <div className="bg-white rounded-xl shadow-lg overflow-hidden transition-transform hover:scale-105">
+              <div className="p-8 bg-gradient-to-br from-indigo-50 to-indigo-100">
+                <h3 className="text-xl font-bold text-gray-800 mb-2">Enterprise Plan</h3>
+                <div className="flex items-baseline">
+                  <span className="text-4xl font-bold text-indigo-600">Rp399.000</span>
+                  <span className="text-gray-500 ml-2">/bulan</span>
+                </div>
+                <p className="mt-4 text-gray-600">Complete solution for large organizations with critical domain monitoring</p>
+              </div>
+              
+              <div className="p-8">
+                <ul className="space-y-3">
+                  <li className="flex items-center">
+                    <div className="bg-indigo-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>200 domain maksimum</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-indigo-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Pemeriksaan setiap 5 menit</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-indigo-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Email</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-indigo-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>Notifikasi Telegram</span>
+                  </li>
+                  <li className="flex items-center">
+                    <div className="bg-indigo-100 p-1 rounded-full mr-3">
+                      <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    </div>
+                    <span>API Access</span>
+                  </li>
+                </ul>
+                
+                <Link href="/auth">
+                  <Button className="w-full mt-8 bg-indigo-600 hover:bg-indigo-700">
+                    Daftar Sekarang
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+          
+          <div className="text-center mt-12">
+            <p className="text-gray-600">
+              Butuh paket khusus? <a href="#contact" className="text-blue-600 hover:underline font-medium">Hubungi kami</a> untuk solusi yang disesuaikan
+            </p>
           </div>
         </div>
       </section>

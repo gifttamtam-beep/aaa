@@ -24,7 +24,9 @@ type LoginData = {
 
 type RegisterData = {
   username: string;
+  email: string;
   password: string;
+  planId: number;
 };
 
 export const AuthContext = createContext<AuthContextType | null>(null);

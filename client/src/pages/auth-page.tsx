@@ -3,6 +3,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Redirect } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { SubscriptionPlan } from "@shared/schema";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,8 +29,10 @@ const loginSchema = z.object({
 
 const registerSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters"),
+  email: z.string().email("Please enter a valid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   confirmPassword: z.string().min(1, "Please confirm your password"),
+  planId: z.number().min(1, "Please select a subscription plan"),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords do not match",
   path: ["confirmPassword"],
@@ -49,12 +53,19 @@ export default function AuthPage() {
     },
   });
 
+  const { data: plans = [] } = useQuery<SubscriptionPlan[]>({
+    queryKey: ["/api/subscription-plans"],
+    enabled: activeTab === "register"
+  });
+  
   const registerForm = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       username: "",
+      email: "",
       password: "",
       confirmPassword: "",
+      planId: 0,
     },
   });
 
@@ -63,8 +74,8 @@ export default function AuthPage() {
   };
 
   const onRegisterSubmit = (values: RegisterFormValues) => {
-    const { username, password } = values;
-    registerMutation.mutate({ username, password });
+    const { username, email, password, planId } = values;
+    registerMutation.mutate({ username, email, password, planId });
   };
 
   // Redirect if already logged in
