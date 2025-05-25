@@ -79,16 +79,40 @@ export function setupAuth(app: Express) {
 
   app.post("/api/register", async (req, res, next) => {
     try {
+      const { username, email, password, planId } = req.body;
+      
+      if (!username || !password || !email || !planId) {
+        return res.status(400).json({ error: "All fields are required" });
+      }
+      
       // Check if user already exists
-      const existingUser = await storage.getUserByUsername(req.body.username);
+      const existingUser = await storage.getUserByUsername(username);
       if (existingUser) {
         return res.status(400).json({ error: "Username already exists" });
       }
+      
+      // Check if plan exists
+      const plan = await storage.getSubscriptionPlan(Number(planId));
+      if (!plan) {
+        return res.status(400).json({ error: "Selected subscription plan does not exist" });
+      }
 
-      // Create new user
+      // Create new user with pending status
       const user = await storage.createUser({
-        ...req.body,
-        password: await hashPassword(req.body.password),
+        username,
+        email,
+        password: await hashPassword(password),
+        status: "pending", // User starts with pending status
+        role: "user"
+      });
+      
+      // Create subscription for the user (pending activation)
+      await storage.createUserSubscription({
+        userId: user.id,
+        planId: Number(planId),
+        startDate: new Date(),
+        isActive: false,
+        paymentStatus: "pending"
       });
 
       // Log the user in

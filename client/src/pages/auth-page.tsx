@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 
@@ -199,6 +200,23 @@ export default function AuthPage() {
                       
                       <FormField
                         control={registerForm.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input type="email" placeholder="Enter your email address" {...field} />
+                            </FormControl>
+                            <FormDescription>
+                              We'll use this to send notifications about your account
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={registerForm.control}
                         name="password"
                         render={({ field }) => (
                           <FormItem>
@@ -223,6 +241,37 @@ export default function AuthPage() {
                             <FormControl>
                               <Input type="password" placeholder="Confirm your password" {...field} />
                             </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={registerForm.control}
+                        name="planId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Subscription Plan</FormLabel>
+                            <Select 
+                              onValueChange={(value) => field.onChange(parseInt(value))}
+                              defaultValue={field.value ? field.value.toString() : undefined}
+                            >
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select a subscription plan" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {plans.map((plan) => (
+                                  <SelectItem key={plan.id} value={plan.id.toString()}>
+                                    {plan.name} - Rp{(plan.price/100).toLocaleString()}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormDescription>
+                              Choose a subscription plan that fits your needs
+                            </FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}

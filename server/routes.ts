@@ -116,6 +116,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/telegram", authenticateUser);
   app.use("/api/check", authenticateUser);
   
+  // Subscription routes - protect admin routes
+  app.use("/api/subscription-plans/admin", authenticateUser);
+  
+  // Public endpoints for subscription plans
+  app.get("/api/subscription-plans", async (req, res) => {
+    try {
+      const plans = await storage.getSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching subscription plans:", error);
+      res.status(500).json({ message: "Error fetching subscription plans" });
+    }
+  });
+  
   // Dashboard stats
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
