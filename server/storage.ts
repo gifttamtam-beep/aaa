@@ -1,10 +1,13 @@
 import { 
   users, domains, checkHistory, notifications, telegramSettings,
+  subscriptionPlans, userSubscriptions,
   User, InsertUser, 
   Domain, InsertDomain,
   CheckHistory, InsertCheckHistory,
   Notification, InsertNotification,
   TelegramSettings, InsertTelegramSettings,
+  SubscriptionPlan, InsertSubscriptionPlan,
+  UserSubscription, InsertUserSubscription,
   DomainCheckResult
 } from "@shared/schema";
 
@@ -18,6 +21,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserTelegram(userId: number, chatId: string, username: string): Promise<User>;
+  updateUserStatus(userId: number, status: 'pending' | 'active' | 'suspended'): Promise<User>;
 
   // Domains
   getDomains(userId: number): Promise<Domain[]>;
@@ -27,6 +31,7 @@ export interface IStorage {
   updateDomain(id: number, updates: Partial<Domain>): Promise<Domain | undefined>;
   deleteDomain(id: number): Promise<boolean>;
   getMonitoredDomains(userId: number): Promise<Domain[]>;
+  countUserDomains(userId: number): Promise<number>;
 
   // Check History
   getCheckHistory(domainId: number, limit?: number): Promise<CheckHistory[]>;
@@ -43,6 +48,26 @@ export interface IStorage {
   // Telegram Settings
   getTelegramSettings(userId: number): Promise<TelegramSettings | undefined>;
   createOrUpdateTelegramSettings(settings: InsertTelegramSettings): Promise<TelegramSettings>;
+  
+  // Subscription Plans
+  getSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  getSubscriptionPlan(id: number): Promise<SubscriptionPlan | undefined>;
+  createSubscriptionPlan(plan: InsertSubscriptionPlan): Promise<SubscriptionPlan>;
+  updateSubscriptionPlan(id: number, updates: Partial<SubscriptionPlan>): Promise<SubscriptionPlan | undefined>;
+  deleteSubscriptionPlan(id: number): Promise<boolean>;
+  
+  // User Subscriptions
+  getUserSubscriptions(userId: number): Promise<(UserSubscription & { planName: string })[]>;
+  getUserActiveSubscription(userId: number): Promise<(UserSubscription & { 
+    planName: string;
+    planType: string;
+    maxDomains: number;
+    checkFrequency: number;
+  }) | undefined>;
+  createUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription>;
+  updateUserSubscription(id: number, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined>;
+  activateUserSubscription(id: number): Promise<UserSubscription | undefined>;
+  cancelUserSubscription(id: number): Promise<UserSubscription | undefined>;
   
   // Dashboard data
   getDashboardStats(userId: number): Promise<{
@@ -78,6 +103,17 @@ export class DatabaseStorage implements IStorage {
         telegramChatId: chatId,
         telegramUsername: username,
       })
+      .where(eq(users.id, userId))
+      .returning();
+    
+    if (!user) throw new Error(`User with id ${userId} not found`);
+    return user;
+  }
+  
+  async updateUserStatus(userId: number, status: 'pending' | 'active' | 'suspended'): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ status })
       .where(eq(users.id, userId))
       .returning();
     
@@ -138,6 +174,14 @@ export class DatabaseStorage implements IStorage {
         eq(domains.userId, userId),
         eq(domains.isMonitored, true)
       ));
+  }
+  
+  async countUserDomains(userId: number): Promise<number> {
+    const [result] = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(domains)
+      .where(eq(domains.userId, userId));
+    return result?.count || 0;
   }
 
   // Check History
@@ -326,9 +370,145 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(domains.lastChecked))
       .limit(limit);
   }
+
+  // Subscription Plans
+  async getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return db.select().from(subscriptionPlans);
+  }
+
+  async getSubscriptionPlan(id: number): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+    return plan;
+  }
+
+  async createSubscriptionPlan(plan: InsertSubscriptionPlan): Promise<SubscriptionPlan> {
+    const [newPlan] = await db.insert(subscriptionPlans).values(plan).returning();
+    return newPlan;
+  }
+
+  async updateSubscriptionPlan(id: number, updates: Partial<SubscriptionPlan>): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db
+      .update(subscriptionPlans)
+      .set(updates)
+      .where(eq(subscriptionPlans.id, id))
+      .returning();
+    return plan;
+  }
+
+  async deleteSubscriptionPlan(id: number): Promise<boolean> {
+    await db.delete(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+    return true;
+  }
+
+  // User Subscriptions
+  async getUserSubscriptions(userId: number): Promise<(UserSubscription & { planName: string })[]> {
+    const result = await db
+      .select({
+        id: userSubscriptions.id,
+        userId: userSubscriptions.userId,
+        planId: userSubscriptions.planId,
+        startDate: userSubscriptions.startDate,
+        endDate: userSubscriptions.endDate,
+        isActive: userSubscriptions.isActive,
+        paymentStatus: userSubscriptions.paymentStatus,
+        createdAt: userSubscriptions.createdAt,
+        planName: subscriptionPlans.name
+      })
+      .from(userSubscriptions)
+      .innerJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
+      .where(eq(userSubscriptions.userId, userId))
+      .orderBy(desc(userSubscriptions.createdAt));
+    
+    return result;
+  }
+
+  async getUserActiveSubscription(userId: number): Promise<(UserSubscription & { 
+    planName: string;
+    planType: string;
+    maxDomains: number;
+    checkFrequency: number;
+  }) | undefined> {
+    const [subscription] = await db
+      .select({
+        id: userSubscriptions.id,
+        userId: userSubscriptions.userId,
+        planId: userSubscriptions.planId,
+        startDate: userSubscriptions.startDate,
+        endDate: userSubscriptions.endDate,
+        isActive: userSubscriptions.isActive,
+        paymentStatus: userSubscriptions.paymentStatus,
+        createdAt: userSubscriptions.createdAt,
+        planName: subscriptionPlans.name,
+        planType: subscriptionPlans.type,
+        maxDomains: subscriptionPlans.maxDomains,
+        checkFrequency: subscriptionPlans.checkFrequency
+      })
+      .from(userSubscriptions)
+      .innerJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
+      .where(and(
+        eq(userSubscriptions.userId, userId),
+        eq(userSubscriptions.isActive, true)
+      ))
+      .orderBy(desc(userSubscriptions.createdAt))
+      .limit(1);
+    
+    return subscription;
+  }
+
+  async createUserSubscription(subscription: InsertUserSubscription): Promise<UserSubscription> {
+    const [newSubscription] = await db.insert(userSubscriptions).values(subscription).returning();
+    return newSubscription;
+  }
+
+  async updateUserSubscription(id: number, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .update(userSubscriptions)
+      .set(updates)
+      .where(eq(userSubscriptions.id, id))
+      .returning();
+    return subscription;
+  }
+
+  async activateUserSubscription(id: number): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .update(userSubscriptions)
+      .set({ 
+        isActive: true,
+        paymentStatus: "completed" 
+      })
+      .where(eq(userSubscriptions.id, id))
+      .returning();
+    
+    if (subscription) {
+      // Deactivate any other active subscriptions for this user
+      await db
+        .update(userSubscriptions)
+        .set({ isActive: false })
+        .where(and(
+          eq(userSubscriptions.userId, subscription.userId),
+          eq(userSubscriptions.isActive, true),
+          sql`${userSubscriptions.id} != ${id}`
+        ));
+      
+      // Activate the user's account
+      await this.updateUserStatus(subscription.userId, 'active');
+    }
+    
+    return subscription;
+  }
+
+  async cancelUserSubscription(id: number): Promise<UserSubscription | undefined> {
+    const [subscription] = await db
+      .update(userSubscriptions)
+      .set({ isActive: false })
+      .where(eq(userSubscriptions.id, id))
+      .returning();
+    
+    return subscription;
+  }
 }
 
-// Create default admin user
+// Create default admin user and subscription plans
 async function createAdminUser() {
   try {
     const existingAdmin = await db
@@ -340,12 +520,57 @@ async function createAdminUser() {
     if (existingAdmin.length === 0) {
       await db.insert(users).values({
         username: "admin",
-        password: "admin123" // In a real app, this would be hashed
+        password: "admin123", // In a real app, this would be hashed
+        role: "admin",
+        status: "active",
+        email: "admin@nawalachecker.com"
       });
       console.log("Created default admin user");
     }
+    
+    // Create default subscription plans if they don't exist
+    const existingPlans = await db.select().from(subscriptionPlans);
+    
+    if (existingPlans.length === 0) {
+      await db.insert(subscriptionPlans).values([
+        {
+          name: "Basic Plan",
+          type: "basic",
+          price: 9900, // $99.00
+          maxDomains: 10,
+          checkFrequency: 60, // 60 minutes
+          telegramNotifications: false,
+          emailNotifications: true,
+          apiAccess: false,
+          description: "Perfect for small businesses monitoring a few domains"
+        },
+        {
+          name: "Pro Plan",
+          type: "pro",
+          price: 19900, // $199.00
+          maxDomains: 50,
+          checkFrequency: 15, // 15 minutes
+          telegramNotifications: true,
+          emailNotifications: true,
+          apiAccess: false,
+          description: "Ideal for medium businesses with frequent monitoring needs"
+        },
+        {
+          name: "Enterprise Plan",
+          type: "enterprise",
+          price: 39900, // $399.00
+          maxDomains: 200,
+          checkFrequency: 5, // 5 minutes
+          telegramNotifications: true,
+          emailNotifications: true,
+          apiAccess: true,
+          description: "Complete solution for large organizations with critical domain monitoring requirements"
+        }
+      ]);
+      console.log("Created default subscription plans");
+    }
   } catch (error) {
-    console.error("Failed to create admin user:", error);
+    console.error("Failed to create admin user or subscription plans:", error);
   }
 }
 

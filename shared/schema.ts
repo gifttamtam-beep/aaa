@@ -1,13 +1,22 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Enums for user role and status
+export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
+export const userStatusEnum = pgEnum('user_status', ['pending', 'active', 'suspended']);
+export const subscriptionTypeEnum = pgEnum('subscription_type', ['basic', 'pro', 'enterprise']);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  role: userRoleEnum("role").default("user").notNull(),
+  status: userStatusEnum("status").default("pending").notNull(),
+  email: text("email"),
   telegramChatId: text("telegram_chat_id"),
   telegramUsername: text("telegram_username"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const domains = pgTable("domains", {
@@ -46,10 +55,38 @@ export const telegramSettings = pgTable("telegram_settings", {
   dailySummary: boolean("daily_summary").default(true).notNull(),
 });
 
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  type: subscriptionTypeEnum("type").notNull(),
+  price: integer("price").notNull(), // Price in cents/smallest currency unit
+  maxDomains: integer("max_domains").notNull(),
+  checkFrequency: integer("check_frequency").notNull(), // In minutes
+  telegramNotifications: boolean("telegram_notifications").default(false).notNull(),
+  emailNotifications: boolean("email_notifications").default(false).notNull(),
+  apiAccess: boolean("api_access").default(false).notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  planId: integer("plan_id").notNull(),
+  startDate: timestamp("start_date").defaultNow().notNull(),
+  endDate: timestamp("end_date"),
+  isActive: boolean("is_active").default(false).notNull(),
+  paymentStatus: text("payment_status").default("pending").notNull(), // pending, completed, failed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
+  email: true,
+  role: true,
+  status: true,
   telegramChatId: true,
   telegramUsername: true,
 });
@@ -79,6 +116,27 @@ export const insertTelegramSettingsSchema = createInsertSchema(telegramSettings)
   dailySummary: true,
 });
 
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).pick({
+  name: true,
+  type: true,
+  price: true,
+  maxDomains: true,
+  checkFrequency: true,
+  telegramNotifications: true,
+  emailNotifications: true,
+  apiAccess: true,
+  description: true,
+});
+
+export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).pick({
+  userId: true,
+  planId: true,
+  startDate: true,
+  endDate: true,
+  isActive: true,
+  paymentStatus: true,
+});
+
 // Domain check result schema
 export const domainCheckResultSchema = z.object({
   name: z.string(),
@@ -102,5 +160,11 @@ export type Notification = typeof notifications.$inferSelect;
 
 export type InsertTelegramSettings = z.infer<typeof insertTelegramSettingsSchema>;
 export type TelegramSettings = typeof telegramSettings.$inferSelect;
+
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+
+export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
+export type UserSubscription = typeof userSubscriptions.$inferSelect;
 
 export type DomainCheckResult = z.infer<typeof domainCheckResultSchema>;
