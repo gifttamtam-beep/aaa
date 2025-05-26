@@ -2,7 +2,8 @@ import { useLocation } from "wouter";
 import { useSidebar } from "@/context/SidebarContext";
 import { useTheme } from "@/components/ui/theme-provider";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, Search, Bell, Moon, Sun, ChevronDown, User } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { Menu, Search, Bell, Moon, Sun, ChevronDown, User, LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -13,9 +14,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const Navbar = () => {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { toggleSidebar } = useSidebar();
   const { theme, setTheme } = useTheme();
+  const { user, logoutMutation } = useAuth();
   
   // Get unread notifications count
   const { data: notificationsData } = useQuery({
@@ -24,6 +26,10 @@ const Navbar = () => {
   });
   
   const unreadCount = notificationsData?.count || 0;
+
+  const handleLogout = () => {
+    logoutMutation.mutate();
+  };
   
   // Determine page title based on current location
   const getPageTitle = () => {
@@ -112,15 +118,20 @@ const Navbar = () => {
                   <User className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                 </div>
                 <span className="hidden md:inline-block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Ahmad Rosyidi
+                  {user?.username || "User"}
                 </span>
                 <ChevronDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Settings</DropdownMenuItem>
-              <DropdownMenuItem>Logout</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("/settings")}>
+                <Settings className="mr-2 h-4 w-4" />
+                Profile & Settings
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleLogout} disabled={logoutMutation.isPending}>
+                <LogOut className="mr-2 h-4 w-4" />
+                {logoutMutation.isPending ? "Logging out..." : "Logout"}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
