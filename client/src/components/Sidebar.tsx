@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useSidebar } from "@/context/SidebarContext";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   ShieldAlert, 
   Globe, 
@@ -10,7 +11,8 @@ import {
   MessageCircle, 
   Settings, 
   X, 
-  User 
+  User,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +30,7 @@ const navItems = [
 const Sidebar = () => {
   const [location] = useLocation();
   const { sidebarExpanded, collapseSidebar } = useSidebar();
+  const { user } = useAuth();
   
   return (
     <div
@@ -58,11 +61,19 @@ const Sidebar = () => {
       <div className="px-4 py-4 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center space-x-3">
           <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-            <User className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+            {user?.role === "admin" ? (
+              <Shield className="h-5 w-5 text-blue-500" />
+            ) : (
+              <User className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+            )}
           </div>
           <div>
-            <p className="font-medium text-gray-900 dark:text-white">Ahmad Rosyidi</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Admin</p>
+            <p className="font-medium text-gray-900 dark:text-white">
+              {user?.username || "User"}
+            </p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 capitalize">
+              {user?.role || "User"}
+            </p>
           </div>
         </div>
       </div>
