@@ -50,6 +50,8 @@ const Navbar = () => {
         return "Telegram Bot";
       case "/settings":
         return "Settings";
+      case "/admin":
+        return "Admin Dashboard";
       default:
         return "Nawala Checker";
     }
