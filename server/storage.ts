@@ -49,14 +49,14 @@ export interface IStorage {
   // Telegram Settings
   getTelegramSettings(userId: number): Promise<TelegramSettings | undefined>;
   createOrUpdateTelegramSettings(settings: InsertTelegramSettings): Promise<TelegramSettings>;
-  
+
   // Subscription Plans
   getSubscriptionPlans(): Promise<SubscriptionPlan[]>;
   getSubscriptionPlan(id: number): Promise<SubscriptionPlan | undefined>;
   createSubscriptionPlan(plan: InsertSubscriptionPlan): Promise<SubscriptionPlan>;
   updateSubscriptionPlan(id: number, updates: Partial<SubscriptionPlan>): Promise<SubscriptionPlan | undefined>;
   deleteSubscriptionPlan(id: number): Promise<boolean>;
-  
+
   // User Subscriptions
   getUserSubscriptions(userId: number): Promise<(UserSubscription & { planName: string })[]>;
   getUserActiveSubscription(userId: number): Promise<(UserSubscription & { 
@@ -69,7 +69,7 @@ export interface IStorage {
   updateUserSubscription(id: number, updates: Partial<UserSubscription>): Promise<UserSubscription | undefined>;
   activateUserSubscription(id: number): Promise<UserSubscription | undefined>;
   cancelUserSubscription(id: number): Promise<UserSubscription | undefined>;
-  
+
   // Dashboard data
   getDashboardStats(userId: number): Promise<{
     totalDomains: number;
@@ -106,22 +106,22 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(users.id, userId))
       .returning();
-    
+
     if (!user) throw new Error(`User with id ${userId} not found`);
     return user;
   }
-  
+
   async updateUserStatus(userId: number, status: 'pending' | 'active' | 'suspended'): Promise<User> {
     const [user] = await db
       .update(users)
       .set({ status })
       .where(eq(users.id, userId))
       .returning();
-    
+
     if (!user) throw new Error(`User with id ${userId} not found`);
     return user;
   }
-  
+
   async getAllUsersWithSubscriptions(): Promise<any[]> {
     const result = await db
       .select({
@@ -140,10 +140,10 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(userSubscriptions, eq(users.id, userSubscriptions.userId))
       .leftJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
       .orderBy(desc(users.createdAt));
-    
+
     // Group by user and attach subscription info
     const usersMap = new Map();
-    
+
     result.forEach(row => {
       if (!usersMap.has(row.id)) {
         usersMap.set(row.id, {
@@ -156,7 +156,7 @@ export class DatabaseStorage implements IStorage {
           subscription: null
         });
       }
-      
+
       if (row.subscriptionId) {
         usersMap.get(row.id).subscription = {
           id: row.subscriptionId,
@@ -166,7 +166,7 @@ export class DatabaseStorage implements IStorage {
         };
       }
     });
-    
+
     return Array.from(usersMap.values());
   }
 
@@ -224,7 +224,7 @@ export class DatabaseStorage implements IStorage {
         eq(domains.isMonitored, true)
       ));
   }
-  
+
   async countUserDomains(userId: number): Promise<number> {
     const [result] = await db
       .select({ count: sql<number>`COUNT(*)` })
@@ -266,7 +266,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(domains.userId, userId))
       .orderBy(desc(checkHistory.checkedAt))
       .limit(limit);
-    
+
     return result;
   }
 
@@ -287,7 +287,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(notifications.userId, userId))
       .orderBy(desc(notifications.createdAt))
       .limit(limit);
-    
+
     return result;
   }
 
@@ -340,7 +340,7 @@ export class DatabaseStorage implements IStorage {
 
   async createOrUpdateTelegramSettings(insertSettings: InsertTelegramSettings): Promise<TelegramSettings> {
     const existingSettings = await this.getTelegramSettings(insertSettings.userId);
-    
+
     if (existingSettings) {
       const [settings] = await db
         .update(telegramSettings)
@@ -349,7 +349,7 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return settings;
     }
-    
+
     const [settings] = await db
       .insert(telegramSettings)
       .values(insertSettings)
@@ -369,7 +369,7 @@ export class DatabaseStorage implements IStorage {
       .select({ count: sql<number>`COUNT(*)` })
       .from(domains)
       .where(eq(domains.userId, userId));
-      
+
     // Get blocked domains
     const [blockedResult] = await db
       .select({ count: sql<number>`COUNT(*)` })
@@ -378,7 +378,7 @@ export class DatabaseStorage implements IStorage {
         eq(domains.userId, userId),
         eq(domains.status, "blocked")
       ));
-      
+
     // Get monitored domains
     const [monitoringResult] = await db
       .select({ count: sql<number>`COUNT(*)` })
@@ -387,11 +387,11 @@ export class DatabaseStorage implements IStorage {
         eq(domains.userId, userId),
         eq(domains.isMonitored, true)
       ));
-      
+
     // Get alerts in last 24 hours
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    
+
     const [alertsResult] = await db
       .select({ count: sql<number>`COUNT(*)` })
       .from(notifications)
@@ -399,7 +399,7 @@ export class DatabaseStorage implements IStorage {
         eq(notifications.userId, userId),
         gt(notifications.createdAt, yesterday)
       ));
-    
+
     return {
       totalDomains: totalResult?.count || 0,
       blockedDomains: blockedResult?.count || 0,
@@ -467,7 +467,7 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
       .where(eq(userSubscriptions.userId, userId))
       .orderBy(desc(userSubscriptions.createdAt));
-    
+
     return result;
   }
 
@@ -500,7 +500,7 @@ export class DatabaseStorage implements IStorage {
       ))
       .orderBy(desc(userSubscriptions.createdAt))
       .limit(1);
-    
+
     return subscription;
   }
 
@@ -527,7 +527,7 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(userSubscriptions.id, id))
       .returning();
-    
+
     if (subscription) {
       // Deactivate any other active subscriptions for this user
       await db
@@ -538,11 +538,11 @@ export class DatabaseStorage implements IStorage {
           eq(userSubscriptions.isActive, true),
           sql`${userSubscriptions.id} != ${id}`
         ));
-      
+
       // Activate the user's account
       await this.updateUserStatus(subscription.userId, 'active');
     }
-    
+
     return subscription;
   }
 
@@ -552,9 +552,21 @@ export class DatabaseStorage implements IStorage {
       .set({ isActive: false })
       .where(eq(userSubscriptions.id, id))
       .returning();
-    
+
     return subscription;
   }
+}
+
+// Import hashPassword function from auth.ts
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
 }
 
 // Create default admin user and subscription plans
@@ -565,21 +577,22 @@ async function createAdminUser() {
       .from(users)
       .where(eq(users.username, "admin"))
       .limit(1);
-    
+
     if (existingAdmin.length === 0) {
+      const hashedPassword = await hashPassword("admin1337");
       await db.insert(users).values({
         username: "admin",
-        password: "admin123", // In a real app, this would be hashed
+        password: hashedPassword, // In a real app, this would be hashed
         role: "admin",
         status: "active",
         email: "admin@nawalachecker.com"
       });
       console.log("Created default admin user");
     }
-    
+
     // Create default subscription plans if they don't exist
     const existingPlans = await db.select().from(subscriptionPlans);
-    
+
     if (existingPlans.length === 0) {
       await db.insert(subscriptionPlans).values([
         {
