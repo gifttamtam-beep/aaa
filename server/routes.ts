@@ -11,6 +11,16 @@ import {
 } from "@shared/schema";
 import axios from "axios";
 import { setupAuth } from "./auth";
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
 
 // Real Nawala checker function using the provided API
 async function checkDomain(domain: string): Promise<{
@@ -180,6 +190,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error suspending user:", error);
       res.status(500).json({ message: "Error suspending user" });
+    }
+  });
+  
+  // Create new user (admin only)
+  app.post("/api/admin/users", async (req, res) => {
+    try {
+      const { username, email, password, role, status } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ message: "Username and password are required" });
+      }
+      
+      // Check if username already exists
+      const existingUser = await storage.getUserByUsername(username);
+      if (existingUser) {
+        return res.status(400).json({ message: "Username already exists" });
+      }
+      
+      // Hash password and create user
+      const hashedPassword = await hashPassword(password);
+      const user = await storage.createUser({
+        username,
+        password: hashedPassword,
+        email: email || null,
+        role: role || "user",
+        status: status || "active"
+      });
+      
+      res.json({ message: "User created successfully", user });
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Error creating user" });
+    }
+  });
+  
+  // Update user (admin only)
+  app.put("/api/admin/users/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { username, email, role, status } = req.body;
+      
+      const user = await storage.updateUser(userId, {
+        username,
+        email,
+        role,
+        status
+      });
+      
+      res.json({ message: "User updated successfully", user });
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Error updating user" });
+    }
+  });
+  
+  // Delete user (admin only)
+  app.delete("/api/admin/users/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      await storage.deleteUser(userId);
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Error deleting user" });
+    }
+  });
+  
+  // Change user status (admin only)
+  app.post("/api/admin/users/:userId/status", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { status } = req.body;
+      
+      const user = await storage.updateUserStatus(userId, status);
+      res.json({ message: "User status updated successfully", user });
+    } catch (error) {
+      console.error("Error updating user status:", error);
+      res.status(500).json({ message: "Error updating user status" });
+    }
+  });
+  
+  // Get online stats (admin only)
+  app.get("/api/admin/online-stats", async (req, res) => {
+    try {
+      const stats = await storage.getOnlineUserStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching online stats:", error);
+      res.status(500).json({ message: "Error fetching online stats" });
     }
   });
   
