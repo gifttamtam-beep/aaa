@@ -22,6 +22,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUserTelegram(userId: number, chatId: string, username: string): Promise<User>;
   updateUserStatus(userId: number, status: 'pending' | 'active' | 'suspended'): Promise<User>;
+  getAllUsersWithSubscriptions(): Promise<any[]>;
 
   // Domains
   getDomains(userId: number): Promise<Domain[]>;
@@ -119,6 +120,54 @@ export class DatabaseStorage implements IStorage {
     
     if (!user) throw new Error(`User with id ${userId} not found`);
     return user;
+  }
+  
+  async getAllUsersWithSubscriptions(): Promise<any[]> {
+    const result = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        status: users.status,
+        role: users.role,
+        createdAt: users.createdAt,
+        subscriptionId: userSubscriptions.id,
+        planName: subscriptionPlans.name,
+        paymentStatus: userSubscriptions.paymentStatus,
+        isActive: userSubscriptions.isActive
+      })
+      .from(users)
+      .leftJoin(userSubscriptions, eq(users.id, userSubscriptions.userId))
+      .leftJoin(subscriptionPlans, eq(userSubscriptions.planId, subscriptionPlans.id))
+      .orderBy(desc(users.createdAt));
+    
+    // Group by user and attach subscription info
+    const usersMap = new Map();
+    
+    result.forEach(row => {
+      if (!usersMap.has(row.id)) {
+        usersMap.set(row.id, {
+          id: row.id,
+          username: row.username,
+          email: row.email,
+          status: row.status,
+          role: row.role,
+          createdAt: row.createdAt,
+          subscription: null
+        });
+      }
+      
+      if (row.subscriptionId) {
+        usersMap.get(row.id).subscription = {
+          id: row.subscriptionId,
+          planName: row.planName,
+          paymentStatus: row.paymentStatus,
+          isActive: row.isActive
+        };
+      }
+    });
+    
+    return Array.from(usersMap.values());
   }
 
   // Domains

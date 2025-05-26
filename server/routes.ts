@@ -116,6 +116,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/telegram", authenticateUser);
   app.use("/api/check", authenticateUser);
   
+  // Admin routes - protect with admin role check
+  const requireAdmin = (req: Request, res: Response, next: Function) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    if (req.user.role !== "admin") {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    next();
+  };
+
+  app.use("/api/admin", authenticateUser, requireAdmin);
+  
   // Subscription routes - protect admin routes
   app.use("/api/subscription-plans/admin", authenticateUser);
   
@@ -127,6 +140,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching subscription plans:", error);
       res.status(500).json({ message: "Error fetching subscription plans" });
+    }
+  });
+  
+  // Admin endpoints for user management
+  app.get("/api/admin/users", async (req, res) => {
+    try {
+      const users = await storage.getAllUsersWithSubscriptions();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Error fetching users" });
+    }
+  });
+  
+  app.post("/api/admin/users/:userId/activate", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.updateUserStatus(userId, "active");
+      
+      // Also activate their subscription
+      const subscription = await storage.getUserActiveSubscription(userId);
+      if (subscription) {
+        await storage.activateUserSubscription(subscription.id);
+      }
+      
+      res.json({ message: "User activated successfully", user });
+    } catch (error) {
+      console.error("Error activating user:", error);
+      res.status(500).json({ message: "Error activating user" });
+    }
+  });
+  
+  app.post("/api/admin/users/:userId/suspend", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.updateUserStatus(userId, "suspended");
+      res.json({ message: "User suspended successfully", user });
+    } catch (error) {
+      console.error("Error suspending user:", error);
+      res.status(500).json({ message: "Error suspending user" });
     }
   });
   
