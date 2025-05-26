@@ -96,8 +96,8 @@ export default function AdminPage() {
 
   // Update online users count from stats
   useEffect(() => {
-    if (onlineStats) {
-      setOnlineUsers(onlineStats.onlineUsers || 0);
+    if (onlineStats && typeof onlineStats === 'object' && 'onlineUsers' in onlineStats) {
+      setOnlineUsers((onlineStats as any).onlineUsers || 0);
     }
   }, [onlineStats]);
 
