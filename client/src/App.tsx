@@ -18,6 +18,8 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import HomePage from "@/pages/home-page";
 import AuthPage from "@/pages/auth-page";
+import PendingPage from "@/pages/PendingPage";
+import AdminPage from "@/pages/AdminPage";
 
 function Router() {
   return (
@@ -25,6 +27,7 @@ function Router() {
       {/* Public routes */}
       <Route path="/" component={HomePage} />
       <Route path="/auth" component={AuthPage} />
+      <Route path="/pending" component={PendingPage} />
       
       {/* Protected routes */}
       <ProtectedRoute path="/dashboard" component={Dashboard} />
@@ -35,6 +38,7 @@ function Router() {
       <ProtectedRoute path="/notifications" component={NotificationsPage} />
       <ProtectedRoute path="/telegram" component={TelegramBotPage} />
       <ProtectedRoute path="/settings" component={SettingsPage} />
+      <ProtectedRoute path="/admin" component={AdminPage} />
       
       <Route component={NotFound} />
     </Switch>
@@ -64,9 +68,21 @@ function AppContent() {
     );
   }
   
-  // Public routes (Homepage and Auth page) don't use the sidebar layout
-  if (!user || window.location.pathname === "/" || window.location.pathname === "/auth") {
+  // Redirect pending users to the pending page (except if already on pending page)
+  if (user && user.status === "pending" && window.location.pathname !== "/pending") {
+    window.location.href = "/pending";
+    return null;
+  }
+  
+  // Public routes (Homepage, Auth page, and Pending page) don't use the sidebar layout
+  if (!user || window.location.pathname === "/" || window.location.pathname === "/auth" || window.location.pathname === "/pending") {
     return <Router />;
+  }
+  
+  // Only allow active users to access protected routes
+  if (user.status !== "active") {
+    window.location.href = "/pending";
+    return null;
   }
   
   // Protected routes use the dashboard layout with sidebar

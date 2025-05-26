@@ -72,14 +72,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: (user: User) => {
       queryClient.setQueryData(["/api/user"], user);
       toast({
-        title: "Registration successful",
-        description: `Welcome, ${user.username}!`,
+        title: "Pendaftaran berhasil!",
+        description: `Selamat datang, ${user.username}! Akun Anda sedang menunggu aktivasi.`,
       });
+      // Redirect to pending page after a short delay
+      setTimeout(() => {
+        window.location.href = "/pending";
+      }, 1500);
     },
     onError: (error: Error) => {
       toast({
-        title: "Registration failed",
-        description: error.message || "Failed to create account",
+        title: "Pendaftaran gagal",
+        description: error.message || "Gagal membuat akun",
         variant: "destructive",
       });
     },
