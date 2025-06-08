@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAudioNotification } from "@/hooks/useAudioNotification";
-import { Loader2 } from "lucide-react";
+import { Loader2, Globe } from "lucide-react";
 import type { DomainCheckResult } from "@/types";
 
 const ManualChecker = () => {
@@ -160,7 +160,7 @@ const ManualChecker = () => {
                       <tr key={`${result.name}-${i}`}>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white font-mono">
                           <div className="flex items-center">
-                            <GlobeIcon className="h-4 w-4 text-gray-400 mr-2" />
+                            <Globe className="h-4 w-4 text-gray-400 mr-2" />
                             {result.name}
                           </div>
                         </td>
