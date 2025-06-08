@@ -22,6 +22,7 @@ const ALLOWED_IPS = [
   "127.0.0.1",
   "::1",
   "localhost",
+  "2001:4860:7:806::ff",
   // Add your IP addresses here
   // "192.168.1.100",
   // "203.0.113.0/24",
