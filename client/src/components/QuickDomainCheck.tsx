@@ -8,12 +8,14 @@ import DomainStatusBadge from "@/components/DomainStatusBadge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAudioNotification } from "@/hooks/useAudioNotification";
 
 const QuickDomainCheck = () => {
   const [domain, setDomain] = useState("");
   const { checkSingleDomain, isChecking, results } = useDomainCheck();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { playBlockedAlert } = useAudioNotification();
 
   const result = results && results.length > 0 ? results[0] : null;
 
@@ -23,6 +25,13 @@ const QuickDomainCheck = () => {
 
     checkSingleDomain(domain.trim());
   };
+
+  // Play sound when domain check result shows blocked
+  React.useEffect(() => {
+    if (result && result.status === 'blocked') {
+      playBlockedAlert();
+    }
+  }, [result, playBlockedAlert]);
 
   // Add to monitoring mutation
   const addToMonitoringMutation = useMutation({

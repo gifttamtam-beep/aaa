@@ -41,7 +41,7 @@ const NotificationList = () => {
     queryKey: ['/api/notifications'],
   });
 
-  // Play sound for new notifications
+  // Play sound for new notifications (only for blocked/nawala)
   useEffect(() => {
     if (notifications && notifications.length > 0) {
       const unreadNotifications = notifications.filter(n => !n.isRead);
@@ -54,17 +54,17 @@ const NotificationList = () => {
         const timeDiff = now - notificationTime;
         
         // Only play sound for very recent notifications to avoid spam
+        // AND only for blocked/nawala domains
         if (timeDiff < 30000) { // 30 seconds
           if (latestNotification.message.toLowerCase().includes('blocked') || 
               latestNotification.message.toLowerCase().includes('nawala')) {
             playBlockedAlert();
-          } else if (latestNotification.message.toLowerCase().includes('error')) {
-            playErrorAlert();
           }
+          // Remove error sound notification
         }
       }
     }
-  }, [notifications, playBlockedAlert, playErrorAlert]);
+  }, [notifications, playBlockedAlert]);
   
   // Mark notification as read mutation
   const markAsReadMutation = useMutation({

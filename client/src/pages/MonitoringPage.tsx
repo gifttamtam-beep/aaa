@@ -99,7 +99,7 @@ const MonitoringPage = () => {
       const previousBlockedCount = parseInt(localStorage.getItem('previous-blocked-count') || '0');
       
       if (blockedDomains.length > previousBlockedCount) {
-        // New domains have been blocked
+        // New domains have been blocked - play sound notification
         const newlyBlocked = blockedDomains.length - previousBlockedCount;
         playBlockedAlert();
         
