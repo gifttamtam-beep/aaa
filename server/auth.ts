@@ -23,27 +23,56 @@ const ALLOWED_IPS = [
   "::1",
   "localhost",
   "2001:4860:7:806::ff",
+  "10.82.10.108",
   // Add your IP addresses here
   // "192.168.1.100",
   // "203.0.113.0/24",
 ];
 
 function isIPAllowed(ip: string): boolean {
-  // Remove IPv6 prefix if present
-  const cleanIP = ip.replace(/^::ffff:/, '');
+  if (!ip) return false;
   
-  // Check exact matches
-  if (ALLOWED_IPS.includes(cleanIP) || ALLOWED_IPS.includes(ip)) {
+  // Handle different IP formats
+  const cleanIP = ip.replace(/^::ffff:/, ''); // Remove IPv6 prefix for IPv4-mapped addresses
+  const originalIP = ip;
+  
+  // Check exact matches for both original and cleaned IP
+  if (ALLOWED_IPS.includes(cleanIP) || ALLOWED_IPS.includes(originalIP)) {
     return true;
+  }
+  
+  // Check if it's an array of IPs (from X-Forwarded-For header)
+  if (typeof ip === 'string' && ip.includes(',')) {
+    const ips = ip.split(',').map(i => i.trim());
+    for (const singleIP of ips) {
+      const cleanSingleIP = singleIP.replace(/^::ffff:/, '');
+      if (ALLOWED_IPS.includes(cleanSingleIP) || ALLOWED_IPS.includes(singleIP)) {
+        return true;
+      }
+    }
   }
   
   // Check CIDR ranges (basic implementation)
   for (const allowedIP of ALLOWED_IPS) {
     if (allowedIP.includes('/')) {
       const [network, prefix] = allowedIP.split('/');
-      // Simple CIDR check - you might want to use a library for production
-      if (cleanIP.startsWith(network.split('.').slice(0, parseInt(prefix) / 8).join('.'))) {
-        return true;
+      // Simple CIDR check for IPv4
+      if (cleanIP.includes('.') && network.includes('.')) {
+        const prefixLength = parseInt(prefix);
+        const networkParts = network.split('.');
+        const ipParts = cleanIP.split('.');
+        
+        if (networkParts.length === 4 && ipParts.length === 4) {
+          const bytesToCheck = Math.floor(prefixLength / 8);
+          let match = true;
+          for (let i = 0; i < bytesToCheck; i++) {
+            if (networkParts[i] !== ipParts[i]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) return true;
+        }
       }
     }
   }
@@ -52,10 +81,19 @@ function isIPAllowed(ip: string): boolean {
 }
 
 function ipWhitelistMiddleware(req: any, res: any, next: Function) {
-  const clientIP = req.ip || req.connection.remoteAddress || req.socket.remoteAddress || 
-    (req.connection as any)?.socket?.remoteAddress || req.headers['x-forwarded-for'];
+  // Get client IP from various sources
+  const clientIP = req.headers['x-forwarded-for'] || 
+                   req.ip || 
+                   req.connection.remoteAddress || 
+                   req.socket.remoteAddress || 
+                   (req.connection as any)?.socket?.remoteAddress;
   
   console.log(`Login attempt from IP: ${clientIP}`);
+  console.log(`Request headers:`, {
+    'x-forwarded-for': req.headers['x-forwarded-for'],
+    'x-real-ip': req.headers['x-real-ip'],
+    'req.ip': req.ip
+  });
   
   if (!isIPAllowed(clientIP as string)) {
     console.log(`IP ${clientIP} is not whitelisted`);
@@ -64,6 +102,7 @@ function ipWhitelistMiddleware(req: any, res: any, next: Function) {
     });
   }
   
+  console.log(`IP ${clientIP} is whitelisted - access granted`);
   next();
 }
 
