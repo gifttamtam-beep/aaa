@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, Eye, GlobeIcon } from "lucide-react";
 import { useDomainCheck } from "@/hooks/useDomainCheck";
 import DomainStatusBadge from "@/components/DomainStatusBadge";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAudioNotification } from "@/hooks/useAudioNotification";
+import { Loader2 } from "lucide-react";
 import type { DomainCheckResult } from "@/types";
 
 const ManualChecker = () => {
@@ -15,10 +15,17 @@ const ManualChecker = () => {
   const { checkDomains, isChecking, results } = useDomainCheck();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  
+  const { playNotificationSound } = useAudioNotification();
+
+  useEffect(() => {
+    if (results && results.some(result => result.status === 'blocked')) {
+      playNotificationSound();
+    }
+  }, [results, playNotificationSound]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!domainText.trim()) {
       toast({
         title: "No domains provided",
@@ -27,13 +34,13 @@ const ManualChecker = () => {
       });
       return;
     }
-    
+
     // Split by newlines and filter empty lines
     const domains = domainText
       .split("\n")
       .map(d => d.trim())
       .filter(Boolean);
-    
+
     if (domains.length > 10) {
       toast({
         title: "Too many domains",
@@ -42,10 +49,10 @@ const ManualChecker = () => {
       });
       return;
     }
-    
+
     checkDomains(domains);
   };
-  
+
   // Add to monitoring mutation
   const addToMonitoringMutation = useMutation({
     mutationFn: async (domainName: string) => {
@@ -53,9 +60,9 @@ const ManualChecker = () => {
       const domains = await queryClient.fetchQuery({
         queryKey: ['/api/domains'],
       });
-      
+
       const existingDomain = domains.find((d: any) => d.name === domainName);
-      
+
       if (existingDomain) {
         // Update existing domain
         return apiRequest("PATCH", `/api/domains/${existingDomain.id}`, { 
@@ -72,7 +79,7 @@ const ManualChecker = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/domains'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
-      
+
       toast({
         title: "Added to monitoring",
         description: "Domain has been added to monitoring.",
@@ -93,7 +100,7 @@ const ManualChecker = () => {
         <h2 className="text-lg font-medium text-gray-900 dark:text-white">Manual Domain Checker</h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Check multiple domains at once (up to 10)</p>
       </div>
-      
+
       <div className="p-6">
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
@@ -113,7 +120,7 @@ const ManualChecker = () => {
               disabled={isChecking}
             />
           </div>
-          
+
           <div className="flex justify-end">
             <Button
               type="submit"
@@ -131,12 +138,12 @@ const ManualChecker = () => {
             </Button>
           </div>
         </form>
-        
+
         {/* Results */}
         {(results && results.length > 0) && (
           <div className="mt-8 border-t border-gray-200 dark:border-gray-700 pt-4">
             <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Results</h3>
-            
+
             <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
