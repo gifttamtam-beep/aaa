@@ -15,13 +15,13 @@ const ManualChecker = () => {
   const { checkDomains, isChecking, results } = useDomainCheck();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { playNotificationSound } = useAudioNotification();
+  const { playBlockedAlert } = useAudioNotification();
 
   useEffect(() => {
     if (results && results.some(result => result.status === 'blocked')) {
-      playNotificationSound();
+      playBlockedAlert();
     }
-  }, [results, playNotificationSound]);
+  }, [results, playBlockedAlert]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
