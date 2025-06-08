@@ -3,7 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Enums for user role and status
-export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
+export const userRoleEnum = pgEnum('user_role', ['admin']);
 export const userStatusEnum = pgEnum('user_status', ['pending', 'active', 'suspended']);
 export const subscriptionTypeEnum = pgEnum('subscription_type', ['basic', 'pro', 'enterprise']);
 
@@ -11,7 +11,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
-  role: userRoleEnum("role").default("user").notNull(),
+  role: userRoleEnum("role").default("admin").notNull(),
   status: userStatusEnum("status").default("pending").notNull(),
   email: text("email"),
   telegramChatId: text("telegram_chat_id"),

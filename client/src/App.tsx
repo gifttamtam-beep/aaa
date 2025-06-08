@@ -16,7 +16,6 @@ import SettingsPage from "@/pages/SettingsPage";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
-import HomePage from "@/pages/home-page";
 import AuthPage from "@/pages/auth-page";
 import PendingPage from "@/pages/PendingPage";
 import AdminPage from "@/pages/AdminPage";
@@ -25,7 +24,7 @@ function Router() {
   return (
     <Switch>
       {/* Public routes */}
-      <Route path="/" component={HomePage} />
+      <Route path="/" component={AuthPage} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/pending" component={PendingPage} />
       
@@ -74,7 +73,7 @@ function AppContent() {
     return null;
   }
   
-  // Public routes (Homepage, Auth page, and Pending page) don't use the sidebar layout
+  // Public routes (Auth page and Pending page) don't use the sidebar layout
   if (!user || window.location.pathname === "/" || window.location.pathname === "/auth" || window.location.pathname === "/pending") {
     return <Router />;
   }
