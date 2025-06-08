@@ -3,7 +3,17 @@ import { useSidebar } from "@/context/SidebarContext";
 import { useTheme } from "@/components/ui/theme-provider";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { Menu, Search, Bell, Moon, Sun, ChevronDown, User, LogOut, Settings } from "lucide-react";
+import {
+  Menu,
+  Search,
+  Bell,
+  Moon,
+  Sun,
+  ChevronDown,
+  User,
+  LogOut,
+  Settings,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,19 +28,19 @@ const Navbar = () => {
   const { toggleSidebar } = useSidebar();
   const { theme, setTheme } = useTheme();
   const { user, logoutMutation } = useAuth();
-  
+
   // Get unread notifications count
   const { data: notificationsData } = useQuery({
-    queryKey: ['/api/notifications/unread-count'],
+    queryKey: ["/api/notifications/unread-count"],
     staleTime: 1000 * 60, // 1 minute
   });
-  
+
   const unreadCount = notificationsData?.count || 0;
 
   const handleLogout = () => {
     logoutMutation.mutate();
   };
-  
+
   // Determine page title based on current location
   const getPageTitle = () => {
     switch (location) {
@@ -70,7 +80,9 @@ const Navbar = () => {
           >
             <Menu className="h-6 w-6" />
           </Button>
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{getPageTitle()}</h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">
+            {getPageTitle()}
+          </h2>
         </div>
 
         <div className="flex items-center space-x-4">
@@ -109,13 +121,20 @@ const Navbar = () => {
             className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
             aria-label="Toggle theme"
           >
-            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5" />
+            ) : (
+              <Moon className="h-5 w-5" />
+            )}
           </Button>
 
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex items-center space-x-2 p-1">
+              <Button
+                variant="ghost"
+                className="flex items-center space-x-2 p-1"
+              >
                 <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
                   <User className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                 </div>
@@ -130,7 +149,10 @@ const Navbar = () => {
                 <Settings className="mr-2 h-4 w-4" />
                 Profile & Settings
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={handleLogout} disabled={logoutMutation.isPending}>
+              <DropdownMenuItem
+                onClick={handleLogout}
+                disabled={logoutMutation.isPending}
+              >
                 <LogOut className="mr-2 h-4 w-4" />
                 {logoutMutation.isPending ? "Logging out..." : "Logout"}
               </DropdownMenuItem>
