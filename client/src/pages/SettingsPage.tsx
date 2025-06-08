@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet";
 import { useTheme } from "@/components/ui/theme-provider";
 import { useToast } from "@/hooks/use-toast";
@@ -43,6 +43,21 @@ const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [checkInterval, setCheckInterval] = useState<string>("30");
+
+  // Load settings from localStorage on component mount
+  useEffect(() => {
+    const savedInterval = localStorage.getItem('monitoring-check-interval');
+    if (savedInterval) {
+      setCheckInterval(savedInterval);
+    }
+  }, []);
+
+  // Handle interval change and save to localStorage
+  const handleIntervalChange = (value: string) => {
+    setCheckInterval(value);
+    localStorage.setItem('monitoring-check-interval', value);
+  };
   
   const handleSave = (section: string) => {
     setIsLoading(true);
@@ -340,7 +355,7 @@ const SettingsPage = () => {
                     <div className="space-y-4">
                       <div>
                         <Label htmlFor="check-interval">Default Check Interval</Label>
-                        <Select defaultValue="60">
+                        <Select value={checkInterval} onValueChange={handleIntervalChange}>
                           <SelectTrigger id="check-interval">
                             <SelectValue placeholder="Select interval" />
                           </SelectTrigger>

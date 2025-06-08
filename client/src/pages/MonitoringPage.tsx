@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet";
 import {
@@ -28,7 +28,25 @@ import { useToast } from "@/hooks/use-toast";
 const MonitoringPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [checkInterval, setCheckInterval] = useState<string>("30"); // Default 30 minutes
+  const [nextCheckMinutes, setNextCheckMinutes] = useState<number>(28);
   const { toast } = useToast();
+
+  // Load settings from localStorage on component mount
+  useEffect(() => {
+    const savedInterval = localStorage.getItem('monitoring-check-interval');
+    if (savedInterval) {
+      setCheckInterval(savedInterval);
+      // Calculate next check time based on interval
+      const intervalMinutes = parseInt(savedInterval);
+      setNextCheckMinutes(Math.max(1, intervalMinutes - 2)); // Show 2 minutes elapsed
+    }
+  }, []);
+
+  // Update localStorage when interval changes
+  useEffect(() => {
+    localStorage.setItem('monitoring-check-interval', checkInterval);
+  }, [checkInterval]);
   
   const { data: domains, isLoading, error } = useQuery<Domain[]>({
     queryKey: ['/api/domains'],
@@ -71,10 +89,26 @@ const MonitoringPage = () => {
   };
   
   const handleScheduleChange = (schedule: string) => {
+    setCheckInterval(schedule);
+    const intervalMinutes = parseInt(schedule);
+    setNextCheckMinutes(Math.max(1, intervalMinutes - 2));
+    
     toast({
       title: "Schedule updated",
-      description: `Monitoring schedule set to ${schedule}.`,
+      description: `Monitoring schedule set to ${getScheduleLabel(schedule)}.`,
     });
+  };
+
+  const getScheduleLabel = (value: string) => {
+    switch(value) {
+      case "15": return "15 minutes";
+      case "30": return "30 minutes";
+      case "60": return "1 hour";
+      case "360": return "6 hours";
+      case "720": return "12 hours";
+      case "1440": return "24 hours";
+      default: return "30 minutes";
+    }
   };
 
   return (
@@ -96,14 +130,17 @@ const MonitoringPage = () => {
                 </CardDescription>
               </div>
               <div className="flex space-x-2">
-                <Select defaultValue="hourly" onValueChange={handleScheduleChange}>
+                <Select value={checkInterval} onValueChange={handleScheduleChange}>
                   <SelectTrigger className="w-40">
                     <SelectValue placeholder="Schedule" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="hourly">Hourly</SelectItem>
-                    <SelectItem value="daily">Daily</SelectItem>
-                    <SelectItem value="weekly">Weekly</SelectItem>
+                    <SelectItem value="15">15 minutes</SelectItem>
+                    <SelectItem value="30">30 minutes</SelectItem>
+                    <SelectItem value="60">1 hour</SelectItem>
+                    <SelectItem value="360">6 hours</SelectItem>
+                    <SelectItem value="720">12 hours</SelectItem>
+                    <SelectItem value="1440">24 hours</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button onClick={handleRunMonitoring}>
@@ -123,7 +160,7 @@ const MonitoringPage = () => {
               <div>
                 <p className="font-medium">Monitoring Active</p>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Next check in: <span className="font-mono">58 minutes</span>
+                  Next check in: <span className="font-mono">{nextCheckMinutes} minutes</span>
                 </p>
               </div>
               <div className="ml-auto">
@@ -299,7 +336,7 @@ const MonitoringPage = () => {
                           <Clock className="h-4 w-4 text-blue-500 mr-2" />
                           <span className="font-medium">Check Frequency</span>
                         </div>
-                        <span className="text-sm font-medium">Hourly</span>
+                        <span className="text-sm font-medium">{getScheduleLabel(checkInterval)}</span>
                       </div>
                       
                       <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-800 rounded-md">
