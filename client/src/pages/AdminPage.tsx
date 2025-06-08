@@ -58,14 +58,14 @@ export default function AdminPage() {
     username: "",
     email: "",
     password: "",
-    role: "user",
+    role: "admin",
     status: "active"
   });
   
   const [editForm, setEditForm] = useState<EditUserForm>({
     username: "",
     email: "",
-    role: "user",
+    role: "admin",
     status: "active"
   });
 
@@ -302,7 +302,6 @@ export default function AdminPage() {
                       <SelectValue placeholder="Pilih role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="user">User</SelectItem>
                       <SelectItem value="admin">Admin</SelectItem>
                     </SelectContent>
                   </Select>
@@ -462,7 +461,8 @@ export default function AdminPage() {
                           <Edit className="h-3 w-3" />
                         </Button>
                         
-                        {user.role !== "admin" && (
+                        {/* Show status controls for all users */}
+                        {true && (
                           <>
                             {user.status === "pending" && (
                               <Button
@@ -572,7 +572,6 @@ export default function AdminPage() {
                     <SelectValue placeholder="Pilih role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="user">User</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                   </SelectContent>
                 </Select>

@@ -1,330 +1,129 @@
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Redirect } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { SubscriptionPlan } from "@shared/schema";
-
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2 } from "lucide-react";
-
-const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
-  password: z.string().min(1, "Password is required"),
-});
-
-const registerSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters"),
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string().min(1, "Please confirm your password"),
-  planId: z.number().min(1, "Please select a subscription plan"),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
-});
-
-type LoginFormValues = z.infer<typeof loginSchema>;
-type RegisterFormValues = z.infer<typeof registerSchema>;
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Shield, Lock, Globe, AlertTriangle } from "lucide-react";
+import { useLocation } from "wouter";
 
 export default function AuthPage() {
-  const { user, isLoading, loginMutation, registerMutation } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>("login");
-
-  const loginForm = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-    },
+  const [, setLocation] = useLocation();
+  const { loginMutation } = useAuth();
+  const [credentials, setCredentials] = useState({
+    username: "",
+    password: ""
   });
 
-  const { data: plans = [] } = useQuery<SubscriptionPlan[]>({
-    queryKey: ["/api/subscription-plans"],
-    enabled: activeTab === "register"
-  });
-  
-  const registerForm = useForm<RegisterFormValues>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: {
-      username: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-      planId: 0,
-    },
-  });
-
-  const onLoginSubmit = (values: LoginFormValues) => {
-    loginMutation.mutate(values);
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    try {
+      await loginMutation.mutateAsync(credentials);
+      setLocation("/dashboard");
+    } catch (error) {
+      // Error is handled by the mutation
+    }
   };
-
-  const onRegisterSubmit = (values: RegisterFormValues) => {
-    const { username, email, password, planId } = values;
-    registerMutation.mutate({ username, email, password, planId });
-  };
-
-  // Redirect if already logged in
-  if (user) {
-    return <Redirect to="/" />;
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-border" />
-      </div>
-    );
-  }
 
   return (
-    <div className="flex h-screen">
-      {/* Left side - Login/Register Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
-        <div className="w-full max-w-md">
-          <Tabs defaultValue="login" value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-2 mb-8">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="register">Register</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="login">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Login</CardTitle>
-                  <CardDescription>
-                    Enter your username and password to access your account
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Form {...loginForm}>
-                    <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
-                      <FormField
-                        control={loginForm.control}
-                        name="username"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Username</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Enter your username" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={loginForm.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                              <Input type="password" placeholder="••••••••" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <Button 
-                        type="submit" 
-                        className="w-full" 
-                        disabled={loginMutation.isPending}
-                      >
-                        {loginMutation.isPending ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Logging in...
-                          </>
-                        ) : (
-                          "Login"
-                        )}
-                      </Button>
-                    </form>
-                  </Form>
-                </CardContent>
-                <CardFooter className="flex justify-center">
-                  <Button 
-                    variant="link" 
-                    onClick={() => setActiveTab("register")}
-                  >
-                    Don't have an account? Register
-                  </Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
-            
-            <TabsContent value="register">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Create an account</CardTitle>
-                  <CardDescription>
-                    Register for a new account to start using Nawala Checker
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Form {...registerForm}>
-                    <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
-                      <FormField
-                        control={registerForm.control}
-                        name="username"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Username</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Choose a username" {...field} />
-                            </FormControl>
-                            <FormDescription>
-                              Your username must be at least 3 characters long
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={registerForm.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="Enter your email address" {...field} />
-                            </FormControl>
-                            <FormDescription>
-                              We'll use this to send notifications about your account
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={registerForm.control}
-                        name="password"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                              <Input type="password" placeholder="Create a password" {...field} />
-                            </FormControl>
-                            <FormDescription>
-                              Your password must be at least 6 characters long
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={registerForm.control}
-                        name="confirmPassword"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Confirm Password</FormLabel>
-                            <FormControl>
-                              <Input type="password" placeholder="Confirm your password" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={registerForm.control}
-                        name="planId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Subscription Plan</FormLabel>
-                            <Select 
-                              onValueChange={(value) => field.onChange(parseInt(value))}
-                              defaultValue={field.value ? field.value.toString() : undefined}
-                            >
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select a subscription plan" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {plans.map((plan) => (
-                                  <SelectItem key={plan.id} value={plan.id.toString()}>
-                                    {plan.name} - Rp{(plan.price/100).toLocaleString()}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormDescription>
-                              Choose a subscription plan that fits your needs
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <Button 
-                        type="submit" 
-                        className="w-full" 
-                        disabled={registerMutation.isPending}
-                      >
-                        {registerMutation.isPending ? (
-                          <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Creating account...
-                          </>
-                        ) : (
-                          "Register"
-                        )}
-                      </Button>
-                    </form>
-                  </Form>
-                </CardContent>
-                <CardFooter className="flex justify-center">
-                  <Button 
-                    variant="link" 
-                    onClick={() => setActiveTab("login")}
-                  >
-                    Already have an account? Login
-                  </Button>
-                </CardFooter>
-              </Card>
-            </TabsContent>
-          </Tabs>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="w-full max-w-md space-y-8">
+        {/* Header */}
+        <div className="text-center">
+          <div className="mx-auto h-16 w-16 bg-blue-600 rounded-full flex items-center justify-center mb-4">
+            <Shield className="h-8 w-8 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold text-white">Admin Panel</h1>
+          <p className="text-slate-300 mt-2">Domain Monitoring Dashboard</p>
         </div>
-      </div>
-      
-      {/* Right side - Hero section */}
-      <div className="hidden lg:flex w-1/2 bg-gradient-to-r from-blue-600 to-indigo-700 flex-col items-center justify-center p-12 text-white">
-        <div className="max-w-lg text-center">
-          <h1 className="text-4xl font-bold mb-6">Nawala Checker</h1>
-          <h2 className="text-2xl mb-8 font-medium">Monitor and Check Domains Against Indonesia's Internet Positif Filtering</h2>
-          <p className="text-lg mb-8">
-            With Nawala Checker, you can:
-          </p>
-          <ul className="space-y-4 text-left list-disc list-inside mb-8">
-            <li>Check if your domains are blocked by Nawala</li>
-            <li>Monitor domains for status changes</li>
-            <li>Receive Telegram notifications when domains are blocked</li>
-            <li>Keep track of checking history</li>
-          </ul>
-          <p className="text-sm opacity-80">
-            A powerful tool for website owners and administrators in Indonesia
-          </p>
+
+        {/* IP Whitelist Notice */}
+        <Alert className="border-yellow-500/50 bg-yellow-500/10">
+          <AlertTriangle className="h-4 w-4 text-yellow-500" />
+          <AlertDescription className="text-yellow-200">
+            Access restricted to authorized IP addresses only
+          </AlertDescription>
+        </Alert>
+
+        {/* Login Form */}
+        <Card className="bg-slate-800/50 border-slate-700">
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl text-center text-white">Sign In</CardTitle>
+            <CardDescription className="text-center text-slate-300">
+              Enter your admin credentials to access the dashboard
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username" className="text-slate-200">Username</Label>
+                <Input
+                  id="username"
+                  type="text"
+                  value={credentials.username}
+                  onChange={(e) => setCredentials({...credentials, username: e.target.value})}
+                  placeholder="Enter your username"
+                  required
+                  className="bg-slate-700/50 border-slate-600 text-white placeholder-slate-400"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password" className="text-slate-200">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={credentials.password}
+                  onChange={(e) => setCredentials({...credentials, password: e.target.value})}
+                  placeholder="Enter your password"
+                  required
+                  className="bg-slate-700/50 border-slate-600 text-white placeholder-slate-400"
+                />
+              </div>
+
+              {loginMutation.error && (
+                <Alert className="border-red-500/50 bg-red-500/10">
+                  <AlertTriangle className="h-4 w-4 text-red-500" />
+                  <AlertDescription className="text-red-200">
+                    {loginMutation.error.message}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <Button
+                type="submit"
+                className="w-full bg-blue-600 hover:bg-blue-700"
+                disabled={loginMutation.isPending}
+              >
+                {loginMutation.isPending ? (
+                  <div className="flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    Signing in...
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4" />
+                    Sign In
+                  </div>
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Features */}
+        <div className="grid grid-cols-1 gap-4 text-center">
+          <div className="bg-slate-800/30 rounded-lg p-4">
+            <Globe className="h-6 w-6 text-blue-400 mx-auto mb-2" />
+            <h3 className="text-white font-medium">Domain Monitoring</h3>
+            <p className="text-slate-400 text-sm">Real-time domain status tracking</p>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="text-center text-slate-400 text-sm">
+          <p>Secure admin access • IP restricted • Real-time monitoring</p>
         </div>
       </div>
     </div>

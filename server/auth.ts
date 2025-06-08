@@ -210,15 +210,15 @@ export function setupAuth(app: Express) {
     res.json(userResponse);
   });
 
+  function ensureAuthenticated(req: any, res: any, next: Function) {
+    if (req.isAuthenticated()) return next();
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+
   // Auth middleware
   app.use("/api/domains", ensureAuthenticated);
   app.use("/api/dashboard", ensureAuthenticated);
   app.use("/api/history", ensureAuthenticated);
   app.use("/api/notifications", ensureAuthenticated);
   app.use("/api/telegram", ensureAuthenticated);
-
-  function ensureAuthenticated(req: Request, res: Response, next: Function) {
-    if (req.isAuthenticated()) return next();
-    return res.status(401).json({ error: "Not authenticated" });
-  }
 }
