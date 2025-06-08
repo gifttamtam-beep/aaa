@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Search, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ const QuickDomainCheck = () => {
   };
 
   // Play sound when domain check result shows blocked
-  React.useEffect(() => {
+  useEffect(() => {
     if (result && result.status === 'blocked') {
       playBlockedAlert();
     }
