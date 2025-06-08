@@ -17,6 +17,55 @@ declare global {
 
 const scryptAsync = promisify(scrypt);
 
+// IP Whitelist - Add your allowed IPs here
+const ALLOWED_IPS = [
+  "127.0.0.1",
+  "::1",
+  "localhost",
+  // Add your IP addresses here
+  // "192.168.1.100",
+  // "203.0.113.0/24",
+];
+
+function isIPAllowed(ip: string): boolean {
+  // Remove IPv6 prefix if present
+  const cleanIP = ip.replace(/^::ffff:/, '');
+  
+  // Check exact matches
+  if (ALLOWED_IPS.includes(cleanIP) || ALLOWED_IPS.includes(ip)) {
+    return true;
+  }
+  
+  // Check CIDR ranges (basic implementation)
+  for (const allowedIP of ALLOWED_IPS) {
+    if (allowedIP.includes('/')) {
+      const [network, prefix] = allowedIP.split('/');
+      // Simple CIDR check - you might want to use a library for production
+      if (cleanIP.startsWith(network.split('.').slice(0, parseInt(prefix) / 8).join('.'))) {
+        return true;
+      }
+    }
+  }
+  
+  return false;
+}
+
+function ipWhitelistMiddleware(req: any, res: any, next: Function) {
+  const clientIP = req.ip || req.connection.remoteAddress || req.socket.remoteAddress || 
+    (req.connection as any)?.socket?.remoteAddress || req.headers['x-forwarded-for'];
+  
+  console.log(`Login attempt from IP: ${clientIP}`);
+  
+  if (!isIPAllowed(clientIP as string)) {
+    console.log(`IP ${clientIP} is not whitelisted`);
+    return res.status(403).json({ 
+      error: "Access denied. Your IP address is not authorized." 
+    });
+  }
+  
+  next();
+}
+
 async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const buf = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -103,7 +152,7 @@ export function setupAuth(app: Express) {
         email,
         password: await hashPassword(password),
         status: "pending", // User starts with pending status
-        role: "user"
+        role: "admin"
       });
       
       // Create subscription for the user (pending activation)
@@ -127,10 +176,15 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", (req, res, next) => {
+  app.post("/api/login", ipWhitelistMiddleware, (req, res, next) => {
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
       if (!user) return res.status(401).json({ error: "Invalid username or password" });
+      
+      // Only allow admin users
+      if (user.role !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin access required." });
+      }
       
       req.login(user, (err: any) => {
         if (err) return next(err);
