@@ -20,7 +20,7 @@ const QuickDomainCheck = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!domain.trim()) return;
-    
+
     checkSingleDomain(domain.trim());
   };
 
@@ -31,9 +31,9 @@ const QuickDomainCheck = () => {
       const domains = await queryClient.fetchQuery({
         queryKey: ['/api/domains'],
       });
-      
+
       const existingDomain = domains.find((d: any) => d.name === domainName);
-      
+
       if (existingDomain) {
         // Update existing domain
         return apiRequest("PATCH", `/api/domains/${existingDomain.id}`, { 
@@ -50,7 +50,7 @@ const QuickDomainCheck = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/domains'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
-      
+
       toast({
         title: "Added to monitoring",
         description: `Domain ${domain} has been added to monitoring.`,

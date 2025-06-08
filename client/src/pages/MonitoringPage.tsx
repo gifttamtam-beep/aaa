@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet";
+import { useAudioNotification } from "@/hooks/useAudioNotification";
 import {
   Card,
   CardContent,
@@ -31,6 +32,7 @@ const MonitoringPage = () => {
   const [checkInterval, setCheckInterval] = useState<string>("30"); // Default 30 minutes
   const [nextCheckMinutes, setNextCheckMinutes] = useState<number>(28);
   const { toast } = useToast();
+  const { playBlockedAlert } = useAudioNotification();
 
   // Load settings from localStorage on component mount
   useEffect(() => {
@@ -87,6 +89,30 @@ const MonitoringPage = () => {
       description: "Monitoring process has been initiated for all domains.",
     });
   };
+
+  // Monitor for newly blocked domains
+  useEffect(() => {
+    if (domains) {
+      const blockedDomains = domains.filter(domain => domain.status === 'blocked' && domain.isMonitored);
+      
+      // Store previous blocked count to detect changes
+      const previousBlockedCount = parseInt(localStorage.getItem('previous-blocked-count') || '0');
+      
+      if (blockedDomains.length > previousBlockedCount) {
+        // New domains have been blocked
+        const newlyBlocked = blockedDomains.length - previousBlockedCount;
+        playBlockedAlert();
+        
+        toast({
+          title: "🚨 Nawala Alert!",
+          description: `${newlyBlocked} domain(s) telah diblokir oleh Internet Positif`,
+          variant: "destructive",
+        });
+      }
+      
+      localStorage.setItem('previous-blocked-count', blockedDomains.length.toString());
+    }
+  }, [domains, playBlockedAlert, toast]);
   
   const handleScheduleChange = (schedule: string) => {
     setCheckInterval(schedule);

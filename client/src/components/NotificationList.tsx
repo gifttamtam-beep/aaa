@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow, format } from "date-fns";
+import { useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAudioNotification } from "@/hooks/useAudioNotification";
 import { 
   Bell, 
   CheckCircle, 
@@ -33,10 +35,36 @@ import type { Notification } from "@/types";
 const NotificationList = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { playBlockedAlert, playErrorAlert } = useAudioNotification();
   
   const { data: notifications, isLoading, error } = useQuery<Notification[]>({
     queryKey: ['/api/notifications'],
   });
+
+  // Play sound for new notifications
+  useEffect(() => {
+    if (notifications && notifications.length > 0) {
+      const unreadNotifications = notifications.filter(n => !n.isRead);
+      const latestNotification = unreadNotifications[0];
+      
+      if (latestNotification) {
+        // Check if this is a recent notification (within last 30 seconds)
+        const notificationTime = new Date(latestNotification.createdAt).getTime();
+        const now = new Date().getTime();
+        const timeDiff = now - notificationTime;
+        
+        // Only play sound for very recent notifications to avoid spam
+        if (timeDiff < 30000) { // 30 seconds
+          if (latestNotification.message.toLowerCase().includes('blocked') || 
+              latestNotification.message.toLowerCase().includes('nawala')) {
+            playBlockedAlert();
+          } else if (latestNotification.message.toLowerCase().includes('error')) {
+            playErrorAlert();
+          }
+        }
+      }
+    }
+  }, [notifications, playBlockedAlert, playErrorAlert]);
   
   // Mark notification as read mutation
   const markAsReadMutation = useMutation({

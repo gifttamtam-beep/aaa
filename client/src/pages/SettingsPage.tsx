@@ -58,7 +58,7 @@ const SettingsPage = () => {
     setCheckInterval(value);
     localStorage.setItem('monitoring-check-interval', value);
   };
-  
+
   const handleSave = (section: string) => {
     setIsLoading(true);
     setTimeout(() => {
@@ -76,7 +76,7 @@ const SettingsPage = () => {
         <title>Settings - Nawala Checker</title>
         <meta name="description" content="Configure your Nawala Checker settings for monitoring domains against Indonesia's Internet Positif filtering system." />
       </Helmet>
-      
+
       <div className="space-y-6">
         <Tabs defaultValue="general">
           <div className="flex flex-col md:flex-row gap-6">
@@ -119,7 +119,7 @@ const SettingsPage = () => {
                 </TabsTrigger>
               </TabsList>
             </div>
-            
+
             <div className="flex-1">
               <TabsContent value="general">
                 <Card>
@@ -135,7 +135,7 @@ const SettingsPage = () => {
                         <Label htmlFor="app-name">Application Name</Label>
                         <Input id="app-name" defaultValue="Nawala Checker" />
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="language">Language</Label>
                         <Select defaultValue="en">
@@ -148,7 +148,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="auto-refresh" className="font-medium">Auto Refresh Dashboard</Label>
@@ -158,7 +158,7 @@ const SettingsPage = () => {
                         </div>
                         <Switch id="auto-refresh" defaultChecked />
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="refresh-interval">Refresh Interval (minutes)</Label>
                         <Select defaultValue="5">
@@ -193,7 +193,7 @@ const SettingsPage = () => {
                   </CardFooter>
                 </Card>
               </TabsContent>
-              
+
               <TabsContent value="account">
                 <Card>
                   <CardHeader>
@@ -208,22 +208,22 @@ const SettingsPage = () => {
                         <Label htmlFor="username">Username</Label>
                         <Input id="username" defaultValue="admin" />
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="email">Email Address</Label>
                         <Input id="email" type="email" defaultValue="admin@example.com" />
                       </div>
-                      
+
                       <div className="space-y-1">
                         <Label htmlFor="current-password">Current Password</Label>
                         <Input id="current-password" type="password" />
                       </div>
-                      
+
                       <div className="space-y-1">
                         <Label htmlFor="new-password">New Password</Label>
                         <Input id="new-password" type="password" />
                       </div>
-                      
+
                       <div className="space-y-1">
                         <Label htmlFor="confirm-password">Confirm New Password</Label>
                         <Input id="confirm-password" type="password" />
@@ -247,7 +247,7 @@ const SettingsPage = () => {
                   </CardFooter>
                 </Card>
               </TabsContent>
-              
+
               <TabsContent value="appearance">
                 <Card>
                   <CardHeader>
@@ -290,7 +290,7 @@ const SettingsPage = () => {
                           </div>
                         </div>
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="sidebar-position">Sidebar Position</Label>
                         <Select defaultValue="left">
@@ -303,7 +303,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="compact-mode" className="font-medium">Compact Mode</Label>
@@ -313,7 +313,7 @@ const SettingsPage = () => {
                         </div>
                         <Switch id="compact-mode" />
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="animations" className="font-medium">Interface Animations</Label>
@@ -342,7 +342,7 @@ const SettingsPage = () => {
                   </CardFooter>
                 </Card>
               </TabsContent>
-              
+
               <TabsContent value="monitoring">
                 <Card>
                   <CardHeader>
@@ -369,7 +369,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="retry-count">Retry Count</Label>
                         <Select defaultValue="3">
@@ -384,7 +384,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="auto-add-monitoring" className="font-medium">Auto-add to Monitoring</Label>
@@ -394,7 +394,7 @@ const SettingsPage = () => {
                         </div>
                         <Switch id="auto-add-monitoring" />
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="monitoring-active" className="font-medium">Monitoring Active</Label>
@@ -423,7 +423,7 @@ const SettingsPage = () => {
                   </CardFooter>
                 </Card>
               </TabsContent>
-              
+
               <TabsContent value="advanced">
                 <Card>
                   <CardHeader>
@@ -448,7 +448,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div>
                         <Label htmlFor="check-method">Check Method</Label>
                         <Select defaultValue="dns">
@@ -462,7 +462,7 @@ const SettingsPage = () => {
                           </SelectContent>
                         </Select>
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="proxy-check" className="font-medium">Use Proxy for Checks</Label>
@@ -472,7 +472,7 @@ const SettingsPage = () => {
                         </div>
                         <Switch id="proxy-check" />
                       </div>
-                      
+
                       <div className="flex items-center justify-between">
                         <div>
                           <Label htmlFor="debug-mode" className="font-medium">Debug Mode</Label>
