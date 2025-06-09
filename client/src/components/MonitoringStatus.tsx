@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Play, Square, RotateCcw, Zap, Clock, Activity } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState } from "react";
 
 interface MonitoringStatus {
   isRunning: boolean;
@@ -30,11 +30,11 @@ export default function MonitoringStatus() {
   });
 
   // Update selected interval when status loads
-  useState(() => {
+  useEffect(() => {
     if (status?.savedInterval) {
       setSelectedInterval(status.savedInterval.toString());
     }
-  });
+  }, [status?.savedInterval]);
 
   const startMutation = useMutation({
     mutationFn: async (interval: number) => 
