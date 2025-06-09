@@ -19,8 +19,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertCircle, Clock, ListFilter, AlertTriangle, PieChart, LineChart, RefreshCw } from "lucide-react";
+import { AlertCircle, Clock, ListFilter, AlertTriangle, PieChart, LineChart, RefreshCw, Power, PowerOff } from "lucide-react";
 import { PieChart as RechartsDonutChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import type { Domain } from "@/types";
 import DomainStatusBadge from "@/components/DomainStatusBadge";
@@ -31,24 +32,93 @@ const MonitoringPage = () => {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [checkInterval, setCheckInterval] = useState<string>("30"); // Default 30 minutes
   const [nextCheckMinutes, setNextCheckMinutes] = useState<number>(28);
+  const [isMonitoringActive, setIsMonitoringActive] = useState<boolean>(false);
+  const [currentTime, setCurrentTime] = useState<string>("");
   const { toast } = useToast();
   const { playBlockedAlert } = useAudioNotification();
+
+  // Format time to Jakarta timezone
+  const formatJakartaTime = (date: Date) => {
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).format(date);
+  };
+
+  // Real-time clock update
+  useEffect(() => {
+    const updateClock = () => {
+      setCurrentTime(formatJakartaTime(new Date()));
+    };
+    
+    updateClock(); // Initial update
+    const interval = setInterval(updateClock, 1000);
+    
+    return () => clearInterval(interval);
+  }, []);
 
   // Load settings from localStorage on component mount
   useEffect(() => {
     const savedInterval = localStorage.getItem('monitoring-check-interval');
+    const savedMonitoringStatus = localStorage.getItem('monitoring-active');
+    const savedNextCheck = localStorage.getItem('monitoring-next-check');
+    
     if (savedInterval) {
       setCheckInterval(savedInterval);
-      // Calculate next check time based on interval
-      const intervalMinutes = parseInt(savedInterval);
-      setNextCheckMinutes(Math.max(1, intervalMinutes - 2)); // Show 2 minutes elapsed
+    }
+    
+    if (savedMonitoringStatus) {
+      setIsMonitoringActive(savedMonitoringStatus === 'true');
+    }
+    
+    if (savedNextCheck && savedMonitoringStatus === 'true') {
+      const nextCheckTime = new Date(savedNextCheck);
+      const now = new Date();
+      const diffMinutes = Math.floor((nextCheckTime.getTime() - now.getTime()) / (1000 * 60));
+      setNextCheckMinutes(Math.max(0, diffMinutes));
     }
   }, []);
+
+  // Countdown timer for next check
+  useEffect(() => {
+    if (!isMonitoringActive) return;
+    
+    const timer = setInterval(() => {
+      setNextCheckMinutes(prev => {
+        if (prev <= 0) {
+          // Reset to interval when countdown reaches 0
+          const intervalMinutes = parseInt(checkInterval);
+          return intervalMinutes;
+        }
+        return prev - 1;
+      });
+    }, 60000); // Update every minute
+    
+    return () => clearInterval(timer);
+  }, [isMonitoringActive, checkInterval]);
 
   // Update localStorage when interval changes
   useEffect(() => {
     localStorage.setItem('monitoring-check-interval', checkInterval);
   }, [checkInterval]);
+
+  // Update localStorage when monitoring status changes
+  useEffect(() => {
+    localStorage.setItem('monitoring-active', isMonitoringActive.toString());
+    if (isMonitoringActive) {
+      const nextCheckTime = new Date();
+      nextCheckTime.setMinutes(nextCheckTime.getMinutes() + parseInt(checkInterval));
+      localStorage.setItem('monitoring-next-check', nextCheckTime.toISOString());
+    } else {
+      localStorage.removeItem('monitoring-next-check');
+    }
+  }, [isMonitoringActive, checkInterval]);
   
   const { data: domains, isLoading, error } = useQuery<Domain[]>({
     queryKey: ['/api/domains'],
@@ -84,10 +154,23 @@ const MonitoringPage = () => {
   };
   
   const handleRunMonitoring = () => {
-    toast({
-      title: "Monitoring started",
-      description: "Monitoring process has been initiated for all domains.",
-    });
+    const newStatus = !isMonitoringActive;
+    setIsMonitoringActive(newStatus);
+    
+    if (newStatus) {
+      const intervalMinutes = parseInt(checkInterval);
+      setNextCheckMinutes(intervalMinutes);
+      toast({
+        title: "Monitoring dimulai",
+        description: `Monitoring aktif dengan interval ${getScheduleLabel(checkInterval)}.`,
+      });
+    } else {
+      toast({
+        title: "Monitoring dihentikan",
+        description: "Auto monitoring telah dinonaktifkan.",
+        variant: "destructive",
+      });
+    }
   };
 
   // Monitor for newly blocked domains
@@ -116,24 +199,27 @@ const MonitoringPage = () => {
   
   const handleScheduleChange = (schedule: string) => {
     setCheckInterval(schedule);
-    const intervalMinutes = parseInt(schedule);
-    setNextCheckMinutes(Math.max(1, intervalMinutes - 2));
+    
+    if (isMonitoringActive) {
+      const intervalMinutes = parseInt(schedule);
+      setNextCheckMinutes(intervalMinutes);
+    }
     
     toast({
-      title: "Schedule updated",
-      description: `Monitoring schedule set to ${getScheduleLabel(schedule)}.`,
+      title: "Jadwal diperbarui",
+      description: `Interval monitoring diubah ke ${getScheduleLabel(schedule)}.`,
     });
   };
 
   const getScheduleLabel = (value: string) => {
     switch(value) {
-      case "15": return "15 minutes";
-      case "30": return "30 minutes";
-      case "60": return "1 hour";
-      case "360": return "6 hours";
-      case "720": return "12 hours";
-      case "1440": return "24 hours";
-      default: return "30 minutes";
+      case "15": return "15 menit";
+      case "30": return "30 menit";
+      case "60": return "1 jam";
+      case "360": return "6 jam";
+      case "720": return "12 jam";
+      case "1440": return "24 jam";
+      default: return "30 menit";
     }
   };
 
@@ -150,10 +236,26 @@ const MonitoringPage = () => {
           <CardHeader>
             <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
               <div>
-                <CardTitle>Auto Monitoring</CardTitle>
+                <div className="flex items-center gap-3">
+                  <CardTitle>Auto Monitoring</CardTitle>
+                  <Badge 
+                    variant={isMonitoringActive ? "default" : "destructive"}
+                    className="flex items-center gap-1"
+                  >
+                    {isMonitoringActive ? (
+                      <Power className="h-3 w-3" />
+                    ) : (
+                      <PowerOff className="h-3 w-3" />
+                    )}
+                    {isMonitoringActive ? "AKTIF" : "MATI"}
+                  </Badge>
+                </div>
                 <CardDescription>
                   Monitor your domains automatically and get notified when they are blocked
                 </CardDescription>
+                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Waktu Jakarta: {currentTime}
+                </div>
               </div>
               <div className="flex space-x-2">
                 <Select value={checkInterval} onValueChange={handleScheduleChange}>
@@ -161,37 +263,72 @@ const MonitoringPage = () => {
                     <SelectValue placeholder="Schedule" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="15">15 minutes</SelectItem>
-                    <SelectItem value="30">30 minutes</SelectItem>
-                    <SelectItem value="60">1 hour</SelectItem>
-                    <SelectItem value="360">6 hours</SelectItem>
-                    <SelectItem value="720">12 hours</SelectItem>
-                    <SelectItem value="1440">24 hours</SelectItem>
+                    <SelectItem value="15">15 menit</SelectItem>
+                    <SelectItem value="30">30 menit</SelectItem>
+                    <SelectItem value="60">1 jam</SelectItem>
+                    <SelectItem value="360">6 jam</SelectItem>
+                    <SelectItem value="720">12 jam</SelectItem>
+                    <SelectItem value="1440">24 jam</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button onClick={handleRunMonitoring}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Run Now
+                <Button 
+                  onClick={handleRunMonitoring}
+                  variant={isMonitoringActive ? "destructive" : "default"}
+                >
+                  {isMonitoringActive ? (
+                    <>
+                      <PowerOff className="h-4 w-4 mr-2" />
+                      Stop
+                    </>
+                  ) : (
+                    <>
+                      <Power className="h-4 w-4 mr-2" />
+                      Start
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="p-4 border rounded-md bg-gray-50 dark:bg-gray-800/50 flex items-center">
+            <div className={`p-4 border rounded-md flex items-center ${
+              isMonitoringActive 
+                ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' 
+                : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'
+            }`}>
               <div className="flex-shrink-0 mr-4">
-                <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
-                  <Clock className="h-4 w-4 text-green-600 dark:text-green-400" />
+                <div className={`h-8 w-8 rounded-full flex items-center justify-center ${
+                  isMonitoringActive 
+                    ? 'bg-green-100 dark:bg-green-900/20' 
+                    : 'bg-red-100 dark:bg-red-900/20'
+                }`}>
+                  <Clock className={`h-4 w-4 ${
+                    isMonitoringActive 
+                      ? 'text-green-600 dark:text-green-400' 
+                      : 'text-red-600 dark:text-red-400'
+                  }`} />
                 </div>
               </div>
               <div>
-                <p className="font-medium">Monitoring Active</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Next check in: <span className="font-mono">{nextCheckMinutes} minutes</span>
+                <p className="font-medium">
+                  {isMonitoringActive ? 'Monitoring Aktif' : 'Monitoring Tidak Aktif'}
                 </p>
+                {isMonitoringActive ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Cek berikutnya dalam: <span className="font-mono">{nextCheckMinutes} menit</span>
+                  </p>
+                ) : (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Klik tombol Start untuk mengaktifkan monitoring
+                  </p>
+                )}
               </div>
               <div className="ml-auto">
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Last check: 2 minutes ago
+                  Interval: {getScheduleLabel(checkInterval)}
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  {formatJakartaTime(new Date())}
                 </p>
               </div>
             </div>
@@ -276,9 +413,9 @@ const MonitoringPage = () => {
                         </div>
                         <div className="flex items-center space-x-4">
                           <div className="text-sm text-gray-500 dark:text-gray-400">
-                            Last check: {domain.lastChecked 
-                              ? new Date(domain.lastChecked).toLocaleString() 
-                              : 'Never'}
+                            Cek terakhir: {domain.lastChecked 
+                              ? formatJakartaTime(new Date(domain.lastChecked))
+                              : 'Belum pernah'}
                           </div>
                           <div className="flex items-center">
                             <Label htmlFor={`monitoring-switch-${domain.id}`} className="sr-only">
