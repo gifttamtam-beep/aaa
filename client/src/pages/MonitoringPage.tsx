@@ -146,58 +146,8 @@ const MonitoringPage = () => {
       </Helmet>
       
       <div className="space-y-6">
-        {/* Monitoring Overview */}
-        <Card>
-          <CardHeader>
-            <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-              <div>
-                <CardTitle>Auto Monitoring</CardTitle>
-                <CardDescription>
-                  Monitor your domains automatically and get notified when they are blocked
-                </CardDescription>
-              </div>
-              <div className="flex space-x-2">
-                <Select value={checkInterval} onValueChange={handleScheduleChange}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue placeholder="Schedule" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="15">15 minutes</SelectItem>
-                    <SelectItem value="30">30 minutes</SelectItem>
-                    <SelectItem value="60">1 hour</SelectItem>
-                    <SelectItem value="360">6 hours</SelectItem>
-                    <SelectItem value="720">12 hours</SelectItem>
-                    <SelectItem value="1440">24 hours</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button onClick={handleRunMonitoring}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Run Now
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="p-4 border rounded-md bg-gray-50 dark:bg-gray-800/50 flex items-center">
-              <div className="flex-shrink-0 mr-4">
-                <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
-                  <Clock className="h-4 w-4 text-green-600 dark:text-green-400" />
-                </div>
-              </div>
-              <div>
-                <p className="font-medium">Monitoring Active</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Next check in: <span className="font-mono">{nextCheckMinutes} minutes</span>
-                </p>
-              </div>
-              <div className="ml-auto">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Last check: 2 minutes ago
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Real-time Monitoring Status */}
+        <MonitoringStatus />
         
         {/* Monitoring Dashboard */}
         <Tabs defaultValue="list">
