@@ -1,7 +1,11 @@
 
-const { Pool } = require('@neondatabase/serverless');
+const { Pool, neonConfig } = require('@neondatabase/serverless');
 const { scrypt, randomBytes } = require('crypto');
 const { promisify } = require('util');
+const ws = require('ws');
+
+// Configure WebSocket for Neon
+neonConfig.webSocketConstructor = ws;
 
 const scryptAsync = promisify(scrypt);
 
