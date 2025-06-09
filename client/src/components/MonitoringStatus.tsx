@@ -177,11 +177,11 @@ const MonitoringStatus = () => {
                 Domain Baru Terblokir ({recentlyBlockedDomains.length})
               </h3>
             </div>
-            {recentlyBlockedDomains.map(domain => (
+            {recentlyBlockedDomains.map((domain: Domain) => (
               <BlockedDomainAlert
                 key={domain.id}
                 domainName={domain.name}
-                detectedAt={new Date(domain.lastChecked)}
+                detectedAt={domain.lastChecked ? new Date(domain.lastChecked) : new Date()}
                 onDismiss={() => handleDismissAlert(domain.id.toString())}
               />
             ))}
