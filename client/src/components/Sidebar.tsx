@@ -71,8 +71,12 @@ const Sidebar = () => {
       {/* Sidebar header */}
       <div className="flex items-center justify-between px-4 py-5 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center space-x-2">
-          <div className="p-1.5 bg-blue-500 rounded-md">
-            <ShieldAlert className="h-5 w-5 text-white" />
+          <div className="flex-shrink-0">
+            <img 
+              src="/logo.png" 
+              alt="Nawala Checker Logo" 
+              className="h-8 w-8 rounded-md"
+            />
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">
             Nawala Checker
