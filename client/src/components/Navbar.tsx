@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import { useSidebar } from "@/context/SidebarContext";
 import { useTheme } from "@/components/ui/theme-provider";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import {
   Menu,
@@ -16,6 +16,7 @@ import {
   CheckCircle,
   Clock,
   GlobeIcon,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { formatDistanceToNow } from "date-fns";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import type { Notification, NotificationCount } from "@/types";
 
 const Navbar = () => {
@@ -38,6 +41,8 @@ const Navbar = () => {
   const { toggleSidebar } = useSidebar();
   const { theme, setTheme } = useTheme();
   const { user, logoutMutation } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Get unread notifications count
   const { data: notificationsData } = useQuery<NotificationCount>({
@@ -52,7 +57,55 @@ const Navbar = () => {
   });
 
   const unreadCount = notificationsData?.count ?? 0;
-  const recentNotifications = notifications?.slice(0, 5) || [];
+  // Show only unread notifications in the dropdown, or show all if no unread notifications
+  const unreadNotifications = notifications?.filter(n => !n.isRead) || [];
+  const recentNotifications = unreadNotifications.length > 0 
+    ? unreadNotifications.slice(0, 5) 
+    : (notifications?.slice(0, 3) || []);
+
+  // Mark notification as read mutation
+  const markAsReadMutation = useMutation({
+    mutationFn: async (notificationId: number) => {
+      return apiRequest("PATCH", `/api/notifications/${notificationId}/read`, undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications/unread-count'] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "An unknown error occurred",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Mark all notifications as read mutation
+  const markAllAsReadMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("PATCH", "/api/notifications/read-all", undefined);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications/unread-count'] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "An unknown error occurred",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const handleMarkAsRead = (notificationId: number) => {
+    markAsReadMutation.mutate(notificationId);
+  };
+
+  const handleMarkAllAsRead = () => {
+    markAllAsReadMutation.mutate();
+  };
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -138,11 +191,24 @@ const Navbar = () => {
               <div className="border-b p-4">
                 <div className="flex items-center justify-between">
                   <h4 className="font-semibold">Notifications</h4>
-                  {unreadCount > 0 && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {unreadCount} unread
-                    </span>
-                  )}
+                  <div className="flex items-center space-x-2">
+                    {unreadCount > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-xs"
+                        onClick={handleMarkAllAsRead}
+                        disabled={markAllAsReadMutation.isPending}
+                      >
+                        Mark all read
+                      </Button>
+                    )}
+                    {unreadCount > 0 && (
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {unreadCount} unread
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="max-h-96 overflow-y-auto">
@@ -180,6 +246,20 @@ const Navbar = () => {
                               </span>
                             </div>
                           </div>
+                          {!notification.isRead && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 hover:bg-gray-200 dark:hover:bg-gray-700"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleMarkAsRead(notification.id);
+                              }}
+                              disabled={markAsReadMutation.isPending}
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          )}
                         </div>
                       </div>
                     ))}
