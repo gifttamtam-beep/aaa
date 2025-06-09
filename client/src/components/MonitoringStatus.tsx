@@ -8,11 +8,14 @@ import ActivityTimeline from "@/components/ActivityTimeline";
 import BlockedDomainAlert from "@/components/BlockedDomainAlert";
 import { CheckHistoryWithDomain } from "@/types";
 import { useToast } from "@/hooks/use-toast";
+import { useAudioNotification } from "@/hooks/useAudioNotification";
 
 const MonitoringStatus = () => {
   const [isMonitoringActive, setIsMonitoringActive] = useState<boolean>(false);
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
+  const [lastKnownBlockedCount, setLastKnownBlockedCount] = useState<number>(0);
   const { toast } = useToast();
+  const { playBlockedAlert } = useAudioNotification();
   
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/dashboard/stats'],
@@ -34,9 +37,12 @@ const MonitoringStatus = () => {
     new Date(domain.lastChecked).getTime() > Date.now() - (30 * 60 * 1000) // Last 30 minutes
   ) || [];
 
-  // Show toast notification for newly blocked domains
+  // Show toast notification and play audio for newly blocked domains
   useEffect(() => {
     if (recentlyBlockedDomains.length > 0) {
+      // Play audio notification for blocked domains
+      playBlockedAlert();
+      
       recentlyBlockedDomains.forEach(domain => {
         toast({
           title: "🚫 Domain Terblokir!",
@@ -45,7 +51,26 @@ const MonitoringStatus = () => {
         });
       });
     }
-  }, [recentlyBlockedDomains.length, toast]);
+  }, [recentlyBlockedDomains.length, toast, playBlockedAlert]);
+
+  // Track total blocked domains and play sound when count increases
+  useEffect(() => {
+    const totalBlockedDomains = domains?.filter(domain => domain.status === 'blocked').length || 0;
+    
+    // Only play sound if monitoring is active and blocked count increased
+    if (isMonitoringActive && totalBlockedDomains > lastKnownBlockedCount && lastKnownBlockedCount > 0) {
+      playBlockedAlert();
+      
+      const newlyBlockedCount = totalBlockedDomains - lastKnownBlockedCount;
+      toast({
+        title: "🚨 Auto Monitoring Alert!",
+        description: `${newlyBlockedCount} domain baru terdeteksi terblokir melalui monitoring otomatis`,
+        variant: "destructive",
+      });
+    }
+    
+    setLastKnownBlockedCount(totalBlockedDomains);
+  }, [domains, isMonitoringActive, lastKnownBlockedCount, playBlockedAlert, toast]);
   
   const isLoading = statsLoading || checksLoading;
 

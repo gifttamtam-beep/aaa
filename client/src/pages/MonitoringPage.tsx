@@ -121,6 +121,9 @@ const MonitoringPage = () => {
           refetch().then(() => {
             const blockedCount = filteredDomains.filter(d => d.status === 'blocked').length;
             if (blockedCount > 0) {
+              // Play audio alert for blocked domains found during auto monitoring
+              playBlockedAlert();
+              
               toast({
                 title: "⚠️ Pemeriksaan Selesai",
                 description: `Ditemukan ${blockedCount} domain terblokir. Periksa daftar domain untuk detail.`,
