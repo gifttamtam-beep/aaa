@@ -24,6 +24,7 @@ import { AlertCircle, Clock, ListFilter, AlertTriangle, PieChart, LineChart, Ref
 import { PieChart as RechartsDonutChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import type { Domain } from "@/types";
 import DomainStatusBadge from "@/components/DomainStatusBadge";
+import MonitoringStatus from "@/components/MonitoringStatus";
 import { useToast } from "@/hooks/use-toast";
 
 const MonitoringPage = () => {

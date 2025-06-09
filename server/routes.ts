@@ -13,6 +13,7 @@ import axios from "axios";
 import { setupAuth } from "./auth";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
+import { monitoringService } from "./monitoring";
 
 const scryptAsync = promisify(scrypt);
 
@@ -629,6 +630,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Error connecting Telegram account" });
+    }
+  });
+
+  // Monitoring API endpoints
+  app.get("/api/monitoring/status", async (req, res) => {
+    try {
+      const status = monitoringService.getStatus();
+      res.json(status);
+    } catch (error) {
+      res.status(500).json({ message: "Error getting monitoring status" });
+    }
+  });
+
+  app.post("/api/monitoring/start", async (req, res) => {
+    try {
+      const { interval = 15 } = req.body;
+      monitoringService.startMonitoring(interval);
+      res.json({ message: "Monitoring started", interval });
+    } catch (error) {
+      res.status(500).json({ message: "Error starting monitoring" });
+    }
+  });
+
+  app.post("/api/monitoring/stop", async (req, res) => {
+    try {
+      monitoringService.stopMonitoring();
+      res.json({ message: "Monitoring stopped" });
+    } catch (error) {
+      res.status(500).json({ message: "Error stopping monitoring" });
+    }
+  });
+
+  app.post("/api/monitoring/restart", async (req, res) => {
+    try {
+      const { interval = 15 } = req.body;
+      monitoringService.restartMonitoring(interval);
+      res.json({ message: "Monitoring restarted", interval });
+    } catch (error) {
+      res.status(500).json({ message: "Error restarting monitoring" });
+    }
+  });
+
+  app.post("/api/monitoring/check-now", async (req, res) => {
+    try {
+      monitoringService.checkAllMonitoredDomains();
+      res.json({ message: "Manual check initiated" });
+    } catch (error) {
+      res.status(500).json({ message: "Error running manual check" });
     }
   });
   
