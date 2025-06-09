@@ -6,7 +6,7 @@ import { Power, PowerOff, AlertTriangle } from "lucide-react";
 import StatusDistributionChart from "@/components/StatusDistributionChart";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import BlockedDomainAlert from "@/components/BlockedDomainAlert";
-import { CheckHistoryWithDomain } from "@/types";
+import { CheckHistoryWithDomain, Domain, DashboardStats } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useAudioNotification } from "@/hooks/useAudioNotification";
 
@@ -17,7 +17,7 @@ const MonitoringStatus = () => {
   const { toast } = useToast();
   const { playBlockedAlert } = useAudioNotification();
   
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats'],
   });
   
@@ -25,25 +25,25 @@ const MonitoringStatus = () => {
     queryKey: ['/api/history/recent'],
   });
 
-  const { data: domains } = useQuery({
+  const { data: domains } = useQuery<Domain[]>({
     queryKey: ['/api/domains'],
   });
 
   // Detect recently blocked domains
-  const recentlyBlockedDomains = domains?.filter(domain => 
+  const recentlyBlockedDomains = domains?.filter((domain: Domain) => 
     domain.status === 'blocked' && 
     domain.lastChecked &&
     !dismissedAlerts.has(domain.id.toString()) &&
     new Date(domain.lastChecked).getTime() > Date.now() - (30 * 60 * 1000) // Last 30 minutes
   ) || [];
 
-  // Show toast notification and play audio for newly blocked domains
+  // Show toast notification and play audio for newly blocked domains (auto-monitoring only)
   useEffect(() => {
-    if (recentlyBlockedDomains.length > 0) {
-      // Play audio notification for blocked domains
+    if (recentlyBlockedDomains.length > 0 && isMonitoringActive) {
+      // Play audio notification only for auto-monitoring when domains are blocked
       playBlockedAlert();
       
-      recentlyBlockedDomains.forEach(domain => {
+      recentlyBlockedDomains.forEach((domain: Domain) => {
         toast({
           title: "🚫 Domain Terblokir!",
           description: `${domain.name} terdeteksi terblokir oleh Internet Positif`,
@@ -97,7 +97,11 @@ const MonitoringStatus = () => {
   };
   
   const handleDismissAlert = (domainId: string) => {
-    setDismissedAlerts(prev => new Set([...prev, domainId]));
+    setDismissedAlerts(prev => {
+      const newSet = new Set(prev);
+      newSet.add(domainId);
+      return newSet;
+    });
   };
 
   // Calculate time since last check

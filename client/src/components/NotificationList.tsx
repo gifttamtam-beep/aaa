@@ -41,30 +41,8 @@ const NotificationList = () => {
     queryKey: ['/api/notifications'],
   });
 
-  // Play sound for new notifications (only for blocked/nawala)
-  useEffect(() => {
-    if (notifications && notifications.length > 0) {
-      const unreadNotifications = notifications.filter(n => !n.isRead);
-      const latestNotification = unreadNotifications[0];
-      
-      if (latestNotification) {
-        // Check if this is a recent notification (within last 30 seconds)
-        const notificationTime = new Date(latestNotification.createdAt).getTime();
-        const now = new Date().getTime();
-        const timeDiff = now - notificationTime;
-        
-        // Only play sound for very recent notifications to avoid spam
-        // AND only for blocked/nawala domains
-        if (timeDiff < 30000) { // 30 seconds
-          if (latestNotification.message.toLowerCase().includes('blocked') || 
-              latestNotification.message.toLowerCase().includes('nawala')) {
-            playBlockedAlert();
-          }
-          // Remove error sound notification
-        }
-      }
-    }
-  }, [notifications, playBlockedAlert]);
+  // Audio notifications are now handled only in auto-monitoring and manual checker
+  // Removed from here to prevent repetitive sounds on dashboard
   
   // Mark notification as read mutation
   const markAsReadMutation = useMutation({
