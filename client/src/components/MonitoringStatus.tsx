@@ -2,13 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Power, PowerOff } from "lucide-react";
+import { Power, PowerOff, AlertTriangle } from "lucide-react";
 import StatusDistributionChart from "@/components/StatusDistributionChart";
 import ActivityTimeline from "@/components/ActivityTimeline";
+import BlockedDomainAlert from "@/components/BlockedDomainAlert";
 import { CheckHistoryWithDomain } from "@/types";
+import { useToast } from "@/hooks/use-toast";
 
 const MonitoringStatus = () => {
   const [isMonitoringActive, setIsMonitoringActive] = useState<boolean>(false);
+  const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
   
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/dashboard/stats'],
@@ -17,6 +21,31 @@ const MonitoringStatus = () => {
   const { data: recentChecks, isLoading: checksLoading } = useQuery<CheckHistoryWithDomain[]>({
     queryKey: ['/api/history/recent'],
   });
+
+  const { data: domains } = useQuery({
+    queryKey: ['/api/domains'],
+  });
+
+  // Detect recently blocked domains
+  const recentlyBlockedDomains = domains?.filter(domain => 
+    domain.status === 'blocked' && 
+    domain.lastChecked &&
+    !dismissedAlerts.has(domain.id.toString()) &&
+    new Date(domain.lastChecked).getTime() > Date.now() - (30 * 60 * 1000) // Last 30 minutes
+  ) || [];
+
+  // Show toast notification for newly blocked domains
+  useEffect(() => {
+    if (recentlyBlockedDomains.length > 0) {
+      recentlyBlockedDomains.forEach(domain => {
+        toast({
+          title: "🚫 Domain Terblokir!",
+          description: `${domain.name} terdeteksi terblokir oleh Internet Positif`,
+          variant: "destructive",
+        });
+      });
+    }
+  }, [recentlyBlockedDomains.length, toast]);
   
   const isLoading = statsLoading || checksLoading;
 
@@ -42,6 +71,10 @@ const MonitoringStatus = () => {
     }).format(date);
   };
   
+  const handleDismissAlert = (domainId: string) => {
+    setDismissedAlerts(prev => new Set([...prev, domainId]));
+  };
+
   // Calculate time since last check
   const getLastCheckTime = () => {
     if (!recentChecks || recentChecks.length === 0) {
@@ -105,6 +138,28 @@ const MonitoringStatus = () => {
         </div>
       </div>
       
+      {/* Blocked Domain Alerts */}
+      {recentlyBlockedDomains.length > 0 && (
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-3">
+              <AlertTriangle className="h-4 w-4 text-red-500" />
+              <h3 className="text-sm font-medium text-red-700 dark:text-red-300">
+                Domain Baru Terblokir ({recentlyBlockedDomains.length})
+              </h3>
+            </div>
+            {recentlyBlockedDomains.map(domain => (
+              <BlockedDomainAlert
+                key={domain.id}
+                domainName={domain.name}
+                detectedAt={new Date(domain.lastChecked)}
+                onDismiss={() => handleDismissAlert(domain.id.toString())}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Monitoring visualization */}
       <div className="p-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

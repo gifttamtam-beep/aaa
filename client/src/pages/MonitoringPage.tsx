@@ -109,10 +109,31 @@ const MonitoringPage = () => {
         setCountdownTime(intervalMinutes * 60);
 
         // Trigger monitoring check
+        refetch(); // Trigger domain data refresh
+        
         toast({
-          title: "Monitoring Check",
-          description: "Automatic domain monitoring check started",
+          title: "🔍 Monitoring Check",
+          description: "Pengecekan otomatis domain dimulai",
         });
+
+        // Simulate checking and show results after delay
+        setTimeout(() => {
+          refetch().then(() => {
+            const blockedCount = filteredDomains.filter(d => d.status === 'blocked').length;
+            if (blockedCount > 0) {
+              toast({
+                title: "⚠️ Pemeriksaan Selesai",
+                description: `Ditemukan ${blockedCount} domain terblokir. Periksa daftar domain untuk detail.`,
+                variant: "destructive",
+              });
+            } else {
+              toast({
+                title: "✅ Pemeriksaan Selesai",
+                description: "Semua domain dalam kondisi normal.",
+              });
+            }
+          });
+        }, 3000);
       } else {
         setCountdownTime(Math.ceil(timeUntilNext / 1000));
       }
@@ -191,7 +212,7 @@ const MonitoringPage = () => {
     });
   };
 
-  const { data: domains, isLoading, error } = useQuery<Domain[]>({
+  const { data: domains, isLoading, error, refetch } = useQuery<Domain[]>({
     queryKey: ['/api/domains'],
   });
 
