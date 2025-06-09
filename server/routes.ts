@@ -14,6 +14,7 @@ import { setupAuth } from "./auth";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
 import { monitoringService } from "./monitoring";
+import { settingsManager } from "./settings";
 
 const scryptAsync = promisify(scrypt);
 
@@ -636,8 +637,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Monitoring API endpoints
   app.get("/api/monitoring/status", async (req, res) => {
     try {
+      const userId = req.body.userId;
       const status = monitoringService.getStatus();
-      res.json(status);
+      const userSettings = await settingsManager.getUserMonitoringSettings(userId);
+      
+      res.json({
+        ...status,
+        savedInterval: userSettings.checkInterval,
+        isAutoStart: userSettings.isAutoStart
+      });
     } catch (error) {
       res.status(500).json({ message: "Error getting monitoring status" });
     }
@@ -645,9 +653,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/monitoring/start", async (req, res) => {
     try {
-      const { interval = 15 } = req.body;
-      monitoringService.startMonitoring(interval);
-      res.json({ message: "Monitoring started", interval });
+      const userId = req.body.userId;
+      const { interval } = req.body;
+      
+      // Get user's saved settings if no interval provided
+      const userSettings = await settingsManager.getUserMonitoringSettings(userId);
+      const useInterval = interval || userSettings.checkInterval;
+      
+      // Update user settings
+      await settingsManager.updateUserMonitoringSettings(userId, {
+        checkInterval: useInterval,
+        isAutoStart: true
+      });
+      
+      monitoringService.startMonitoring(useInterval);
+      res.json({ message: "Monitoring started", interval: useInterval });
     } catch (error) {
       res.status(500).json({ message: "Error starting monitoring" });
     }
@@ -655,6 +675,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/monitoring/stop", async (req, res) => {
     try {
+      const userId = req.body.userId;
+      
+      // Update user settings
+      await settingsManager.updateUserMonitoringSettings(userId, {
+        isAutoStart: false
+      });
+      
       monitoringService.stopMonitoring();
       res.json({ message: "Monitoring stopped" });
     } catch (error) {
@@ -664,9 +691,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/monitoring/restart", async (req, res) => {
     try {
-      const { interval = 15 } = req.body;
-      monitoringService.restartMonitoring(interval);
-      res.json({ message: "Monitoring restarted", interval });
+      const userId = req.body.userId;
+      const { interval } = req.body;
+      
+      // Get user's saved settings if no interval provided
+      const userSettings = await settingsManager.getUserMonitoringSettings(userId);
+      const useInterval = interval || userSettings.checkInterval;
+      
+      // Update user settings
+      await settingsManager.updateUserMonitoringSettings(userId, {
+        checkInterval: useInterval,
+        isAutoStart: true
+      });
+      
+      monitoringService.restartMonitoring(useInterval);
+      res.json({ message: "Monitoring restarted", interval: useInterval });
     } catch (error) {
       res.status(500).json({ message: "Error restarting monitoring" });
     }
@@ -678,6 +717,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Manual check initiated" });
     } catch (error) {
       res.status(500).json({ message: "Error running manual check" });
+    }
+  });
+
+  app.get("/api/monitoring/settings", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const settings = await settingsManager.getUserMonitoringSettings(userId);
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Error getting monitoring settings" });
+    }
+  });
+
+  app.post("/api/monitoring/settings", async (req, res) => {
+    try {
+      const userId = req.body.userId;
+      const { checkInterval, isAutoStart } = req.body;
+      
+      const settings = await settingsManager.updateUserMonitoringSettings(userId, {
+        checkInterval,
+        isAutoStart
+      });
+      
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ message: "Error updating monitoring settings" });
     }
   });
   

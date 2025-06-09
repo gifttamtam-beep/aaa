@@ -187,6 +187,7 @@ class DomainMonitoringService {
     }
     
     this.isRunning = true;
+    this.config.checkInterval = intervalMinutes;
     console.log(`Starting real-time domain monitoring with ${intervalMinutes} minute intervals`);
     
     // Run initial check
@@ -220,7 +221,7 @@ class DomainMonitoringService {
     }, 1000);
   }
 
-  getStatus(): { isRunning: boolean; intervalCount: number; nextCheck?: string } {
+  getStatus(): { isRunning: boolean; intervalCount: number; nextCheck?: string; currentInterval: number } {
     const nextCheckTime = new Date(Date.now() + (this.config.checkInterval * 60 * 1000));
     const nextCheckJakarta = nextCheckTime.toLocaleString('id-ID', { 
       timeZone: 'Asia/Jakarta',
@@ -232,6 +233,7 @@ class DomainMonitoringService {
     return {
       isRunning: this.isRunning,
       intervalCount: this.activeIntervals.size,
+      currentInterval: this.config.checkInterval,
       nextCheck: this.isRunning ? `${nextCheckJakarta} WIB` : undefined
     };
   }
@@ -247,7 +249,4 @@ class DomainMonitoringService {
 
 export const monitoringService = new DomainMonitoringService();
 
-// Auto-start monitoring when the module is loaded
-setTimeout(() => {
-  monitoringService.startMonitoring(15); // Start with 15-minute intervals
-}, 5000); // Delay to ensure database is ready
+// Don't auto-start monitoring - let users control it through the UI

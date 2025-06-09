@@ -12,16 +12,28 @@ interface MonitoringStatus {
   isRunning: boolean;
   intervalCount: number;
   nextCheck?: string;
+  currentInterval: number;
+  savedInterval: number;
+  isAutoStart: boolean;
 }
 
 export default function MonitoringStatus() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedInterval, setSelectedInterval] = useState("15");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const { data: status, isLoading } = useQuery<MonitoringStatus>({
+  const { data: status, isLoading: statusLoading } = useQuery<MonitoringStatus>({
     queryKey: ["/api/monitoring/status"],
-    refetchInterval: 5000, // Refresh every 5 seconds
+    refetchInterval: 10000, // Refresh every 10 seconds to reduce server load
+    retry: 1, // Reduce retry attempts
+  });
+
+  // Update selected interval when status loads
+  useState(() => {
+    if (status?.savedInterval) {
+      setSelectedInterval(status.savedInterval.toString());
+    }
   });
 
   const startMutation = useMutation({
@@ -103,22 +115,35 @@ export default function MonitoringStatus() {
   });
 
   const handleStart = () => {
-    startMutation.mutate(parseInt(selectedInterval));
+    if (isLoading) return;
+    setIsLoading(true);
+    startMutation.mutate(parseInt(selectedInterval), {
+      onSettled: () => setIsLoading(false)
+    });
   };
 
   const handleStop = () => {
-    stopMutation.mutate();
+    if (isLoading) return;
+    setIsLoading(true);
+    stopMutation.mutate(undefined, {
+      onSettled: () => setIsLoading(false)
+    });
   };
 
   const handleRestart = () => {
-    restartMutation.mutate(parseInt(selectedInterval));
+    if (isLoading) return;
+    setIsLoading(true);
+    restartMutation.mutate(parseInt(selectedInterval), {
+      onSettled: () => setIsLoading(false)
+    });
   };
 
   const handleCheckNow = () => {
+    if (isLoading) return;
     checkNowMutation.mutate();
   };
 
-  if (isLoading) {
+  if (statusLoading) {
     return (
       <Card>
         <CardHeader>
@@ -152,7 +177,7 @@ export default function MonitoringStatus() {
           </Badge>
         </CardTitle>
         <CardDescription>
-          Automated domain checking with Jakarta timezone (WIB)
+          Automated domain checking with Jakarta timezone (WIB) • Interval: {status?.currentInterval || status?.savedInterval || 15} minutes
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -201,31 +226,31 @@ export default function MonitoringStatus() {
             {!status?.isRunning ? (
               <Button 
                 onClick={handleStart}
-                disabled={startMutation.isPending}
+                disabled={isLoading || startMutation.isPending || statusLoading}
                 className="bg-green-600 hover:bg-green-700 flex-1"
               >
                 <Play className="h-4 w-4 mr-2" />
-                {startMutation.isPending ? "Starting..." : "Start"}
+                {(isLoading || startMutation.isPending) ? "Starting..." : "Start"}
               </Button>
             ) : (
               <>
                 <Button 
                   onClick={handleStop}
-                  disabled={stopMutation.isPending}
+                  disabled={isLoading || stopMutation.isPending || statusLoading}
                   variant="destructive"
                   className="flex-1"
                 >
                   <Square className="h-4 w-4 mr-2" />
-                  {stopMutation.isPending ? "Stopping..." : "Stop"}
+                  {(isLoading || stopMutation.isPending) ? "Stopping..." : "Stop"}
                 </Button>
                 <Button 
                   onClick={handleRestart}
-                  disabled={restartMutation.isPending}
+                  disabled={isLoading || restartMutation.isPending || statusLoading}
                   variant="outline"
                   className="flex-1"
                 >
                   <RotateCcw className="h-4 w-4 mr-2" />
-                  {restartMutation.isPending ? "Restarting..." : "Restart"}
+                  {(isLoading || restartMutation.isPending) ? "Restarting..." : "Restart"}
                 </Button>
               </>
             )}
@@ -234,12 +259,12 @@ export default function MonitoringStatus() {
 
         <Button 
           onClick={handleCheckNow}
-          disabled={checkNowMutation.isPending}
+          disabled={isLoading || checkNowMutation.isPending || statusLoading}
           variant="outline"
           className="w-full"
         >
           <Zap className="h-4 w-4 mr-2" />
-          {checkNowMutation.isPending ? "Checking..." : "Check All Domains Now"}
+          {(isLoading || checkNowMutation.isPending) ? "Checking..." : "Check All Domains Now"}
         </Button>
       </CardContent>
     </Card>
