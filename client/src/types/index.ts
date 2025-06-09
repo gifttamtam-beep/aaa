@@ -59,3 +59,7 @@ export interface DomainCheckResult {
   checkedAt?: string;
   message?: string;
 }
+
+export interface NotificationCount {
+  count: number;
+}

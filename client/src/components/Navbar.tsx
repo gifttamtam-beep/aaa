@@ -13,6 +13,9 @@ import {
   User,
   LogOut,
   Settings,
+  CheckCircle,
+  Clock,
+  GlobeIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +25,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { formatDistanceToNow } from "date-fns";
+import type { Notification, NotificationCount } from "@/types";
 
 const Navbar = () => {
   const [location, navigate] = useLocation();
@@ -30,12 +40,19 @@ const Navbar = () => {
   const { user, logoutMutation } = useAuth();
 
   // Get unread notifications count
-  const { data: notificationsData } = useQuery({
+  const { data: notificationsData } = useQuery<NotificationCount>({
     queryKey: ["/api/notifications/unread-count"],
     staleTime: 1000 * 60, // 1 minute
   });
 
-  const unreadCount = notificationsData?.count || 0;
+  // Get recent notifications for the popup
+  const { data: notifications } = useQuery<Notification[]>({
+    queryKey: ["/api/notifications"],
+    staleTime: 1000 * 30, // 30 seconds
+  });
+
+  const unreadCount = notificationsData?.count ?? 0;
+  const recentNotifications = notifications?.slice(0, 5) || [];
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -101,17 +118,93 @@ const Navbar = () => {
           </div>
 
           {/* Notifications */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-            aria-label="Notifications"
-          >
-            <Bell className="h-5 w-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-red-500"></span>
-            )}
-          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                aria-label="Notifications"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-medium">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 p-0" align="end">
+              <div className="border-b p-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold">Notifications</h4>
+                  {unreadCount > 0 && (
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {unreadCount} unread
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="max-h-96 overflow-y-auto">
+                {recentNotifications.length > 0 ? (
+                  <div className="divide-y">
+                    {recentNotifications.map((notification) => (
+                      <div
+                        key={notification.id}
+                        className={`p-4 hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                          !notification.isRead ? 'bg-blue-50 dark:bg-blue-950/20' : ''
+                        }`}
+                      >
+                        <div className="flex items-start space-x-3">
+                          <div className={`mt-1 h-2 w-2 rounded-full ${
+                            !notification.isRead ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'
+                          }`} />
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm ${
+                              !notification.isRead 
+                                ? 'font-medium text-gray-900 dark:text-white' 
+                                : 'text-gray-700 dark:text-gray-300'
+                            }`}>
+                              {notification.message}
+                            </p>
+                            <div className="flex items-center mt-1 space-x-2">
+                              <GlobeIcon className="h-3 w-3 text-gray-400" />
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {notification.domainName}
+                              </span>
+                            </div>
+                            <div className="flex items-center mt-1">
+                              <Clock className="h-3 w-3 mr-1 text-gray-400" />
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+                    <Bell className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                    <p className="text-sm">No notifications</p>
+                  </div>
+                )}
+              </div>
+              {recentNotifications.length > 0 && (
+                <div className="border-t p-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full text-center"
+                    onClick={() => navigate("/notifications")}
+                  >
+                    View all notifications
+                  </Button>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
 
           {/* Dark mode toggle */}
           <Button
