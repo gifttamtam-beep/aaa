@@ -470,11 +470,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: `Domain ${normalizedDomain} is now blocked by Nawala`
           });
 
-          // Get user's Telegram settings
+          // Get user's Telegram settings and user info
           const telegramSettings = await storage.getTelegramSettings(userId);
           if (telegramSettings && telegramSettings.notifyBlocked) {
+            // Get user's Telegram chat ID if connected
+            const user = await storage.getUserById(userId);
+            const userChatId = user?.telegramChatId || undefined;
+            
             // Send Telegram notification
-            await telegramBot.sendBlockedDomainAlert(normalizedDomain, checkResult.responseTime);
+            await telegramBot.sendBlockedDomainAlert(normalizedDomain, checkResult.responseTime, userChatId);
           }
         }
 
@@ -486,11 +490,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: `Domain ${normalizedDomain} is now accessible`
           });
 
-          // Get user's Telegram settings
+          // Get user's Telegram settings and user info
           const telegramSettings = await storage.getTelegramSettings(userId);
           if (telegramSettings && telegramSettings.notifyUnblocked) {
+            // Get user's Telegram chat ID if connected
+            const user = await storage.getUserById(userId);
+            const userChatId = user?.telegramChatId || undefined;
+            
             // Send Telegram notification
-            await telegramBot.sendUnblockedDomainAlert(normalizedDomain, checkResult.responseTime);
+            await telegramBot.sendUnblockedDomainAlert(normalizedDomain, checkResult.responseTime, userChatId);
           }
         }
         

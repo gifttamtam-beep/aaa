@@ -36,7 +36,7 @@ export class TelegramBot {
     }
   }
 
-  async sendBlockedDomainAlert(domain: string, responseTime: number): Promise<boolean> {
+  async sendBlockedDomainAlert(domain: string, responseTime: number, userChatId?: string): Promise<boolean> {
     const message = `
 🚫 <b>Domain Blocked Alert</b>
 
@@ -48,10 +48,18 @@ export class TelegramBot {
 The domain has been detected as blocked by Indonesia's Internet Positif filtering system.
     `.trim();
 
-    return this.sendMessage(message);
+    // Send to main channel
+    const channelResult = await this.sendMessage(message);
+    
+    // If user has personal chat ID, send to them too
+    if (userChatId) {
+      await this.sendMessageToChat(userChatId, message);
+    }
+    
+    return channelResult;
   }
 
-  async sendUnblockedDomainAlert(domain: string, responseTime: number): Promise<boolean> {
+  async sendUnblockedDomainAlert(domain: string, responseTime: number, userChatId?: string): Promise<boolean> {
     const message = `
 ✅ <b>Domain Unblocked Alert</b>
 
@@ -63,7 +71,35 @@ The domain has been detected as blocked by Indonesia's Internet Positif filterin
 The domain is now accessible and no longer blocked by Nawala.
     `.trim();
 
-    return this.sendMessage(message);
+    // Send to main channel
+    const channelResult = await this.sendMessage(message);
+    
+    // If user has personal chat ID, send to them too
+    if (userChatId) {
+      await this.sendMessageToChat(userChatId, message);
+    }
+    
+    return channelResult;
+  }
+
+  async sendMessageToChat(chatId: string, message: string): Promise<boolean> {
+    try {
+      const telegramMessage: TelegramMessage = {
+        chat_id: chatId,
+        text: message,
+        parse_mode: "HTML"
+      };
+
+      const response = await axios.post(
+        `https://api.telegram.org/bot${this.botToken}/sendMessage`,
+        telegramMessage
+      );
+
+      return response.status === 200;
+    } catch (error) {
+      console.error(`Error sending Telegram message to chat ${chatId}:`, error);
+      return false;
+    }
   }
 
   async sendDailySummary(stats: {
