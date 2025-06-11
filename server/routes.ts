@@ -13,7 +13,6 @@ import axios from "axios";
 import { setupAuth } from "./auth";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
-import { telegramBot } from "./telegram";
 
 const scryptAsync = promisify(scrypt);
 
@@ -469,29 +468,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             domainId: domain.id,
             message: `Domain ${normalizedDomain} is now blocked by Nawala`
           });
-
-          // Get user's Telegram settings
-          const telegramSettings = await storage.getTelegramSettings(userId);
-          if (telegramSettings && telegramSettings.notifyBlocked) {
-            // Send Telegram notification
-            await telegramBot.sendBlockedDomainAlert(normalizedDomain, checkResult.responseTime);
-          }
-        }
-
-        // If the domain was unblocked (was blocked before, now accessible)
-        if (checkResult.status === "accessible" && domain.status === "blocked") {
-          await storage.createNotification({
-            userId,
-            domainId: domain.id,
-            message: `Domain ${normalizedDomain} is now accessible`
-          });
-
-          // Get user's Telegram settings
-          const telegramSettings = await storage.getTelegramSettings(userId);
-          if (telegramSettings && telegramSettings.notifyUnblocked) {
-            // Send Telegram notification
-            await telegramBot.sendUnblockedDomainAlert(normalizedDomain, checkResult.responseTime);
-          }
         }
         
         results.push({
@@ -653,21 +629,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ message: "Error connecting Telegram account" });
-    }
-  });
-
-  // Test Telegram notification
-  app.post("/api/telegram/test", async (req, res) => {
-    try {
-      const success = await telegramBot.sendMessage("🧪 Test notification from @trusploit_bot\n\nTelegram integration is working correctly!");
-      
-      if (success) {
-        res.json({ success: true, message: "Test notification sent successfully" });
-      } else {
-        res.status(500).json({ success: false, message: "Failed to send test notification" });
-      }
-    } catch (error) {
-      res.status(500).json({ success: false, message: "Error sending test notification" });
     }
   });
   

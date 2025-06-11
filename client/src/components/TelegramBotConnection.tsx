@@ -231,11 +231,11 @@ const TelegramBotConnection = () => {
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">Connect to our bot to receive automated alerts:</p>
                   
                   <div className="flex items-center space-x-2">
-                    <code className="font-mono text-sm bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">@trusploit_bot</code>
+                    <code className="font-mono text-sm bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">@NawalaCheckerBot</code>
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      onClick={() => handleCopy("@trusploit_bot")}
+                      onClick={() => handleCopy("@NawalaCheckerBot")}
                       className="h-6 w-6"
                     >
                       <Copy className="h-3 w-3" />
@@ -249,7 +249,7 @@ const TelegramBotConnection = () => {
                       onClick={() => {
                         toast({
                           title: "Setup Guide",
-                          description: "1. Start chat with @trusploit_bot on Telegram\n2. Use /start command\n3. Copy the provided Chat ID\n4. Enter your Chat ID and username here\n\nNote: Notifications will be sent to channel -1002554822081",
+                          description: "1. Start chat with @NawalaCheckerBot on Telegram\n2. Use /start command\n3. Copy the provided Chat ID\n4. Enter your Chat ID and username here",
                         });
                       }}
                     >
