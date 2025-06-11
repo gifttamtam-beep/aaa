@@ -678,6 +678,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ success: false, message: "Error sending test notification" });
     }
   });
+
+  // Auto monitoring alert notification
+  app.post("/api/telegram/auto-monitoring-alert", async (req, res) => {
+    try {
+      const { blockedDomains } = req.body;
+      
+      if (!blockedDomains || !Array.isArray(blockedDomains) || blockedDomains.length === 0) {
+        return res.status(400).json({ message: "No blocked domains provided" });
+      }
+
+      // Send alert for each blocked domain
+      for (const domain of blockedDomains) {
+        await telegramBot.sendAutoMonitoringAlert(domain.name, domain.responseTime || 0);
+      }
+      
+      res.json({ 
+        success: true, 
+        message: `Auto monitoring alerts sent for ${blockedDomains.length} blocked domains` 
+      });
+    } catch (error) {
+      console.error("Error sending auto monitoring alert:", error);
+      res.status(500).json({ success: false, message: "Error sending auto monitoring alert" });
+    }
+  });
   
   return httpServer;
 }

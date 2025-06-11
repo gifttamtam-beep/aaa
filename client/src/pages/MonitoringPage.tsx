@@ -117,25 +117,69 @@ const MonitoringPage = () => {
         });
 
         // Simulate checking and show results after delay
-        setTimeout(() => {
-          refetch().then(() => {
-            const blockedCount = filteredDomains.filter(d => d.status === 'blocked').length;
-            if (blockedCount > 0) {
-              // Play audio alert for blocked domains found during auto monitoring
-              playBlockedAlert();
-              
-              toast({
-                title: "⚠️ Pemeriksaan Selesai",
-                description: `Ditemukan ${blockedCount} domain terblokir. Periksa daftar domain untuk detail.`,
-                variant: "destructive",
+        setTimeout(async () => {
+          try {
+            // Trigger domain check for all monitored domains
+            const monitoredDomainNames = monitoredDomains.map(d => d.name);
+            
+            if (monitoredDomainNames.length > 0) {
+              // Call the check API for monitored domains
+              const response = await fetch('/api/check', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                  domains: monitoredDomainNames
+                })
               });
-            } else {
-              toast({
-                title: "✅ Pemeriksaan Selesai",
-                description: "Semua domain dalam kondisi normal.",
-              });
+
+              if (response.ok) {
+                const checkResults = await response.json();
+                const blockedResults = checkResults.filter((r: any) => r.status === 'blocked');
+                
+                // Send notification to Telegram channel for each blocked domain found
+                if (blockedResults.length > 0) {
+                  // Send auto monitoring alert to Telegram
+                  await fetch('/api/telegram/auto-monitoring-alert', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                      blockedDomains: blockedResults
+                    })
+                  });
+
+                  // Play audio alert
+                  playBlockedAlert();
+                  
+                  toast({
+                    title: "🚨 Auto Monitoring Alert!",
+                    description: `Sistem Enigma mendeteksi ${blockedResults.length} domain nawala. Notifikasi dikirim ke Telegram.`,
+                    variant: "destructive",
+                  });
+                } else {
+                  toast({
+                    title: "✅ Auto Monitoring Complete",
+                    description: "Semua domain dalam kondisi normal.",
+                  });
+                }
+
+                // Refresh the domain data
+                refetch();
+              }
             }
-          });
+          } catch (error) {
+            console.error('Auto monitoring error:', error);
+            toast({
+              title: "❌ Auto Monitoring Error",
+              description: "Gagal melakukan pengecekan otomatis.",
+              variant: "destructive",
+            });
+          }
         }, 3000);
       } else {
         setCountdownTime(Math.ceil(timeUntilNext / 1000));

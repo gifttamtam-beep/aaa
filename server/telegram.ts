@@ -102,6 +102,23 @@ The domain is now accessible and no longer blocked by Nawala.
     }
   }
 
+  async sendAutoMonitoringAlert(domain: string, responseTime: number): Promise<boolean> {
+    const message = `
+🚨 <b>Auto Monitoring Alert - Sistem Enigma</b>
+
+<b>Domain:</b> ${domain}
+<b>Status:</b> ⚠️ Terdeteksi Domain Nawala
+<b>Response Time:</b> ${responseTime}ms
+<b>Waktu Deteksi:</b> ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+
+🤖 <b>Sistem Enigma</b> mendeteksi adanya domain yang terblokir oleh Internet Positif melalui auto monitoring.
+
+<b>Bot:</b> @trusploit_bot
+    `.trim();
+
+    return this.sendMessage(message);
+  }
+
   async sendDailySummary(stats: {
     totalChecks: number;
     blockedCount: number;
