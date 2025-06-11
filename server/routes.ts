@@ -684,18 +684,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { blockedDomains } = req.body;
       
+      console.log("Received auto monitoring alert request:", { blockedDomains });
+      
       if (!blockedDomains || !Array.isArray(blockedDomains) || blockedDomains.length === 0) {
         return res.status(400).json({ message: "No blocked domains provided" });
       }
 
+      let successCount = 0;
+      let failureCount = 0;
+
       // Send alert for each blocked domain
       for (const domain of blockedDomains) {
-        await telegramBot.sendAutoMonitoringAlert(domain.name, domain.responseTime || 0);
+        try {
+          console.log(`Sending Telegram alert for domain: ${domain.name}`);
+          const success = await telegramBot.sendAutoMonitoringAlert(domain.name, domain.responseTime || 0);
+          if (success) {
+            successCount++;
+            console.log(`Successfully sent alert for ${domain.name}`);
+          } else {
+            failureCount++;
+            console.log(`Failed to send alert for ${domain.name}`);
+          }
+        } catch (domainError) {
+          failureCount++;
+          console.error(`Error sending alert for domain ${domain.name}:`, domainError);
+        }
       }
       
+      console.log(`Auto monitoring alerts completed: ${successCount} success, ${failureCount} failures`);
+      
       res.json({ 
-        success: true, 
-        message: `Auto monitoring alerts sent for ${blockedDomains.length} blocked domains` 
+        success: successCount > 0, 
+        message: `Auto monitoring alerts: ${successCount} sent successfully, ${failureCount} failed`,
+        successCount,
+        failureCount
       });
     } catch (error) {
       console.error("Error sending auto monitoring alert:", error);

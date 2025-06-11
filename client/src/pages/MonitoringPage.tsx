@@ -116,13 +116,27 @@ const MonitoringPage = () => {
           description: "Pengecekan otomatis domain dimulai",
         });
 
-        // Simulate checking and show results after delay
+        // Execute actual domain check
         setTimeout(async () => {
           try {
-            // Trigger domain check for all monitored domains
-            const monitoredDomainNames = monitoredDomains.map(d => d.name);
+            console.log('Starting auto monitoring check...');
+            
+            // Get fresh domain data
+            const domainsResponse = await fetch('/api/domains', {
+              credentials: 'include'
+            });
+            
+            if (!domainsResponse.ok) {
+              throw new Error('Failed to fetch domains');
+            }
+            
+            const domains = await domainsResponse.json();
+            const monitoredDomains = domains.filter((d: any) => d.isMonitored);
+            const monitoredDomainNames = monitoredDomains.map((d: any) => d.name);
             
             if (monitoredDomainNames.length > 0) {
+              console.log('Checking domains:', monitoredDomainNames);
+              
               // Call the check API for monitored domains
               const response = await fetch('/api/check', {
                 method: 'POST',
@@ -137,21 +151,32 @@ const MonitoringPage = () => {
 
               if (response.ok) {
                 const checkResults = await response.json();
+                console.log('Check results:', checkResults);
+                
                 const blockedResults = checkResults.filter((r: any) => r.status === 'blocked');
                 
-                // Send notification to Telegram channel for each blocked domain found
+                // Send notification to Telegram channel for blocked domains
                 if (blockedResults.length > 0) {
-                  // Send auto monitoring alert to Telegram
-                  await fetch('/api/telegram/auto-monitoring-alert', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                      blockedDomains: blockedResults
-                    })
-                  });
+                  console.log('Found blocked domains:', blockedResults);
+                  
+                  try {
+                    // Send auto monitoring alert to Telegram
+                    const telegramResponse = await fetch('/api/telegram/auto-monitoring-alert', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                      },
+                      credentials: 'include',
+                      body: JSON.stringify({
+                        blockedDomains: blockedResults
+                      })
+                    });
+
+                    const telegramResult = await telegramResponse.json();
+                    console.log('Telegram notification result:', telegramResult);
+                  } catch (telegramError) {
+                    console.error('Telegram notification failed:', telegramError);
+                  }
 
                   // Play audio alert
                   playBlockedAlert();
@@ -162,6 +187,7 @@ const MonitoringPage = () => {
                     variant: "destructive",
                   });
                 } else {
+                  console.log('No blocked domains found');
                   toast({
                     title: "✅ Auto Monitoring Complete",
                     description: "Semua domain dalam kondisi normal.",
@@ -169,8 +195,15 @@ const MonitoringPage = () => {
                 }
 
                 // Refresh the domain data
-                refetch();
+                await refetch();
+              } else {
+                throw new Error('Domain check API failed');
               }
+            } else {
+              toast({
+                title: "ℹ️ Auto Monitoring",
+                description: "Tidak ada domain yang dimonitor.",
+              });
             }
           } catch (error) {
             console.error('Auto monitoring error:', error);
@@ -180,7 +213,7 @@ const MonitoringPage = () => {
               variant: "destructive",
             });
           }
-        }, 3000);
+        }, 2000);
       } else {
         setCountdownTime(Math.ceil(timeUntilNext / 1000));
       }
@@ -412,6 +445,29 @@ const MonitoringPage = () => {
                   ) : (
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                       {isMonitoringActive ? 'Calculating next check...' : 'Monitoring is currently paused'}
+                    </p>
+                  )}
+                  {monitoredDomains.length > 0 && (
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                      Cek terakhir: {
+                        Math.max(...monitoredDomains
+                          .filter(d => d.lastChecked)
+                          .map(d => new Date(d.lastChecked!).getTime())
+                        ) > 0 
+                        ? new Date(Math.max(...monitoredDomains
+                            .filter(d => d.lastChecked)
+                            .map(d => new Date(d.lastChecked!).getTime())
+                          )).toLocaleString('id-ID', {
+                            timeZone: 'Asia/Jakarta',
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                          })
+                        : 'Belum pernah'
+                      }
                     </p>
                   )}
                 </div>

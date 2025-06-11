@@ -18,6 +18,8 @@ export class TelegramBot {
 
   async sendMessage(message: string): Promise<boolean> {
     try {
+      console.log(`Sending Telegram message to channel ${this.channelId}`);
+      
       const telegramMessage: TelegramMessage = {
         chat_id: this.channelId,
         text: message,
@@ -29,9 +31,24 @@ export class TelegramBot {
         telegramMessage
       );
 
-      return response.status === 200;
+      console.log(`Telegram API response status: ${response.status}`);
+      
+      if (response.status === 200) {
+        console.log("Telegram message sent successfully");
+        return true;
+      } else {
+        console.error("Telegram API returned non-200 status:", response.status, response.data);
+        return false;
+      }
     } catch (error) {
       console.error("Error sending Telegram message:", error);
+      if (axios.isAxiosError(error)) {
+        console.error("Axios error details:", {
+          status: error.response?.status,
+          data: error.response?.data,
+          message: error.message
+        });
+      }
       return false;
     }
   }
@@ -103,6 +120,8 @@ The domain is now accessible and no longer blocked by Nawala.
   }
 
   async sendAutoMonitoringAlert(domain: string, responseTime: number): Promise<boolean> {
+    console.log(`Preparing auto monitoring alert for domain: ${domain}`);
+    
     const message = `
 🚨 <b>Auto Monitoring Alert - Sistem Enigma</b>
 
@@ -116,7 +135,12 @@ The domain is now accessible and no longer blocked by Nawala.
 <b>Bot:</b> @trusploit_bot
     `.trim();
 
-    return this.sendMessage(message);
+    console.log("Auto monitoring alert message prepared:", message);
+    
+    const result = await this.sendMessage(message);
+    console.log(`Auto monitoring alert send result for ${domain}:`, result);
+    
+    return result;
   }
 
   async sendDailySummary(stats: {
