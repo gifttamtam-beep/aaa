@@ -1,0 +1,97 @@
+
+import axios from "axios";
+
+interface TelegramMessage {
+  chat_id: string;
+  text: string;
+  parse_mode?: string;
+}
+
+export class TelegramBot {
+  private botToken: string;
+  private channelId: string;
+
+  constructor(botToken: string, channelId: string) {
+    this.botToken = botToken;
+    this.channelId = channelId;
+  }
+
+  async sendMessage(message: string): Promise<boolean> {
+    try {
+      const telegramMessage: TelegramMessage = {
+        chat_id: this.channelId,
+        text: message,
+        parse_mode: "HTML"
+      };
+
+      const response = await axios.post(
+        `https://api.telegram.org/bot${this.botToken}/sendMessage`,
+        telegramMessage
+      );
+
+      return response.status === 200;
+    } catch (error) {
+      console.error("Error sending Telegram message:", error);
+      return false;
+    }
+  }
+
+  async sendBlockedDomainAlert(domain: string, responseTime: number): Promise<boolean> {
+    const message = `
+🚫 <b>Domain Blocked Alert</b>
+
+<b>Domain:</b> ${domain}
+<b>Status:</b> Blocked by Nawala
+<b>Response Time:</b> ${responseTime}ms
+<b>Time:</b> ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+
+The domain has been detected as blocked by Indonesia's Internet Positif filtering system.
+    `.trim();
+
+    return this.sendMessage(message);
+  }
+
+  async sendUnblockedDomainAlert(domain: string, responseTime: number): Promise<boolean> {
+    const message = `
+✅ <b>Domain Unblocked Alert</b>
+
+<b>Domain:</b> ${domain}
+<b>Status:</b> Accessible
+<b>Response Time:</b> ${responseTime}ms
+<b>Time:</b> ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+
+The domain is now accessible and no longer blocked by Nawala.
+    `.trim();
+
+    return this.sendMessage(message);
+  }
+
+  async sendDailySummary(stats: {
+    totalChecks: number;
+    blockedCount: number;
+    accessibleCount: number;
+    errorCount: number;
+  }): Promise<boolean> {
+    const message = `
+📊 <b>Daily Summary Report</b>
+
+<b>Date:</b> ${new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}
+
+<b>Statistics:</b>
+• Total Checks: ${stats.totalChecks}
+• Blocked Domains: ${stats.blockedCount}
+• Accessible Domains: ${stats.accessibleCount}
+• Errors: ${stats.errorCount}
+
+<b>Bot:</b> @trusploit_bot
+    `.trim();
+
+    return this.sendMessage(message);
+  }
+}
+
+// Create a singleton instance
+export const telegramBot = new TelegramBot(
+  "7947378323:AAGWFqlSiDlxcY10Ix4RyiTMAIV3-kAO-yU",
+  "-1002554822081"
+);
