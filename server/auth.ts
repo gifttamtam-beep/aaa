@@ -160,6 +160,11 @@ export function setupAuth(app: Express) {
           return done(null, user);
         }
       } catch (error) {
+        // Handle database sleep error specifically
+        if (error.message && error.message.includes("endpoint is disabled")) {
+          console.log("Database is sleeping, authentication failed temporarily");
+          return done(null, false, { message: "Database is temporarily unavailable. Please try again in a moment." });
+        }
         return done(error);
       }
     }),
@@ -230,8 +235,13 @@ export function setupAuth(app: Express) {
   app.post("/api/login", ipWhitelistMiddleware, (req, res, next) => {
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
-      if (!user)
-        return res.status(401).json({ error: "Invalid username or password" });
+      if (!user) {
+        const message = info?.message || "Invalid username or password";
+        if (message.includes("Database is temporarily unavailable")) {
+          return res.status(503).json({ error: message });
+        }
+        return res.status(401).json({ error: message });
+      }
 
       // Only allow admin users
       if (user.role !== "admin") {

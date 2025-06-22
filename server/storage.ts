@@ -683,8 +683,19 @@ async function createAdminUser() {
 // Lazy initialization function to be called on first database access
 async function ensureInitialized() {
   if (!storage.initialized) {
-    await createAdminUser();
-    storage.initialized = true;
+    try {
+      await createAdminUser();
+      storage.initialized = true;
+    } catch (error) {
+      // If database is sleeping, don't mark as initialized so it can retry later
+      if (error.message && error.message.includes("endpoint is disabled")) {
+        console.log("Database is sleeping, will retry initialization on next request");
+        throw error; // Re-throw to propagate the error
+      }
+      // For other errors, mark as initialized to prevent infinite retries
+      storage.initialized = true;
+      throw error;
+    }
   }
 }
 
