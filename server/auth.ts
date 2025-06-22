@@ -27,6 +27,8 @@ const ALLOWED_IPS = [
   "125.161.253.209",
   "159.65.6.167",
   "203.189.159.161",
+  "180.243.15.52",
+  "10.84.7.170",
   // Add your IP addresses here
   // "192.168.1.100",
   // "203.0.113.0/24",
@@ -34,37 +36,40 @@ const ALLOWED_IPS = [
 
 function isIPAllowed(ip: string): boolean {
   if (!ip) return false;
-  
+
   // Handle different IP formats
-  const cleanIP = ip.replace(/^::ffff:/, ''); // Remove IPv6 prefix for IPv4-mapped addresses
+  const cleanIP = ip.replace(/^::ffff:/, ""); // Remove IPv6 prefix for IPv4-mapped addresses
   const originalIP = ip;
-  
+
   // Check exact matches for both original and cleaned IP
   if (ALLOWED_IPS.includes(cleanIP) || ALLOWED_IPS.includes(originalIP)) {
     return true;
   }
-  
+
   // Check if it's an array of IPs (from X-Forwarded-For header)
-  if (typeof ip === 'string' && ip.includes(',')) {
-    const ips = ip.split(',').map(i => i.trim());
+  if (typeof ip === "string" && ip.includes(",")) {
+    const ips = ip.split(",").map((i) => i.trim());
     for (const singleIP of ips) {
-      const cleanSingleIP = singleIP.replace(/^::ffff:/, '');
-      if (ALLOWED_IPS.includes(cleanSingleIP) || ALLOWED_IPS.includes(singleIP)) {
+      const cleanSingleIP = singleIP.replace(/^::ffff:/, "");
+      if (
+        ALLOWED_IPS.includes(cleanSingleIP) ||
+        ALLOWED_IPS.includes(singleIP)
+      ) {
         return true;
       }
     }
   }
-  
+
   // Check CIDR ranges (basic implementation)
   for (const allowedIP of ALLOWED_IPS) {
-    if (allowedIP.includes('/')) {
-      const [network, prefix] = allowedIP.split('/');
+    if (allowedIP.includes("/")) {
+      const [network, prefix] = allowedIP.split("/");
       // Simple CIDR check for IPv4
-      if (cleanIP.includes('.') && network.includes('.')) {
+      if (cleanIP.includes(".") && network.includes(".")) {
         const prefixLength = parseInt(prefix);
-        const networkParts = network.split('.');
-        const ipParts = cleanIP.split('.');
-        
+        const networkParts = network.split(".");
+        const ipParts = cleanIP.split(".");
+
         if (networkParts.length === 4 && ipParts.length === 4) {
           const bytesToCheck = Math.floor(prefixLength / 8);
           let match = true;
@@ -79,32 +84,33 @@ function isIPAllowed(ip: string): boolean {
       }
     }
   }
-  
+
   return false;
 }
 
 function ipWhitelistMiddleware(req: any, res: any, next: Function) {
   // Get client IP from various sources
-  const clientIP = req.headers['x-forwarded-for'] || 
-                   req.ip || 
-                   req.connection.remoteAddress || 
-                   req.socket.remoteAddress || 
-                   (req.connection as any)?.socket?.remoteAddress;
-  
+  const clientIP =
+    req.headers["x-forwarded-for"] ||
+    req.ip ||
+    req.connection.remoteAddress ||
+    req.socket.remoteAddress ||
+    (req.connection as any)?.socket?.remoteAddress;
+
   console.log(`Login attempt from IP: ${clientIP}`);
   console.log(`Request headers:`, {
-    'x-forwarded-for': req.headers['x-forwarded-for'],
-    'x-real-ip': req.headers['x-real-ip'],
-    'req.ip': req.ip
+    "x-forwarded-for": req.headers["x-forwarded-for"],
+    "x-real-ip": req.headers["x-real-ip"],
+    "req.ip": req.ip,
   });
-  
+
   if (!isIPAllowed(clientIP as string)) {
     console.log(`IP ${clientIP} is not whitelisted`);
-    return res.status(403).json({ 
-      error: "Access denied. Your IP address is not authorized." 
+    return res.status(403).json({
+      error: "Access denied. Your IP address is not authorized.",
     });
   }
-  
+
   console.log(`IP ${clientIP} is whitelisted - access granted`);
   next();
 }
@@ -124,19 +130,19 @@ async function comparePasswords(supplied: string, stored: string) {
 
 export function setupAuth(app: Express) {
   const PostgresSessionStore = connectPg(session);
-  
+
   const sessionSettings: session.SessionOptions = {
     secret: process.env.SESSION_SECRET || "nawala-checker-secret",
     resave: false,
     saveUninitialized: false,
     store: new PostgresSessionStore({
       pool,
-      createTableIfMissing: true
+      createTableIfMissing: true,
     }),
     cookie: {
       maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
-      secure: process.env.NODE_ENV === "production"
-    }
+      secure: process.env.NODE_ENV === "production",
+    },
   };
 
   app.set("trust proxy", 1);
@@ -172,21 +178,23 @@ export function setupAuth(app: Express) {
   app.post("/api/register", async (req, res, next) => {
     try {
       const { username, email, password, planId } = req.body;
-      
+
       if (!username || !password || !email || !planId) {
         return res.status(400).json({ error: "All fields are required" });
       }
-      
+
       // Check if user already exists
       const existingUser = await storage.getUserByUsername(username);
       if (existingUser) {
         return res.status(400).json({ error: "Username already exists" });
       }
-      
+
       // Check if plan exists
       const plan = await storage.getSubscriptionPlan(Number(planId));
       if (!plan) {
-        return res.status(400).json({ error: "Selected subscription plan does not exist" });
+        return res
+          .status(400)
+          .json({ error: "Selected subscription plan does not exist" });
       }
 
       // Create new user with pending status
@@ -195,16 +203,16 @@ export function setupAuth(app: Express) {
         email,
         password: await hashPassword(password),
         status: "pending", // User starts with pending status
-        role: "admin"
+        role: "admin",
       });
-      
+
       // Create subscription for the user (pending activation)
       await storage.createUserSubscription({
         userId: user.id,
         planId: Number(planId),
         startDate: new Date(),
         isActive: false,
-        paymentStatus: "pending"
+        paymentStatus: "pending",
       });
 
       // Log the user in
@@ -222,13 +230,16 @@ export function setupAuth(app: Express) {
   app.post("/api/login", ipWhitelistMiddleware, (req, res, next) => {
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
-      if (!user) return res.status(401).json({ error: "Invalid username or password" });
-      
+      if (!user)
+        return res.status(401).json({ error: "Invalid username or password" });
+
       // Only allow admin users
       if (user.role !== "admin") {
-        return res.status(403).json({ error: "Access denied. Admin access required." });
+        return res
+          .status(403)
+          .json({ error: "Access denied. Admin access required." });
       }
-      
+
       req.login(user, (err: any) => {
         if (err) return next(err);
         // Create a copy without the password
@@ -246,8 +257,9 @@ export function setupAuth(app: Express) {
   });
 
   app.get("/api/user", (req, res) => {
-    if (!req.isAuthenticated()) return res.status(401).json({ error: "Not authenticated" });
-    
+    if (!req.isAuthenticated())
+      return res.status(401).json({ error: "Not authenticated" });
+
     // Create a copy without the password
     const { password, ...userResponse } = req.user as SelectUser;
     res.json(userResponse);
