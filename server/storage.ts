@@ -671,11 +671,39 @@ async function createAdminUser() {
       console.log("Created default subscription plans");
     }
   } catch (error) {
-    console.error("Failed to create admin user or subscription plans:", error);
+    // Handle database connection errors gracefully
+    if (error.message && error.message.includes("endpoint is disabled")) {
+      console.log("Database is sleeping, will initialize on first request");
+    } else {
+      console.error("Failed to create admin user or subscription plans:", error);
+    }
   }
 }
 
-// Initialize the database with the admin user
-createAdminUser().catch(console.error);
+// Lazy initialization function to be called on first database access
+async function ensureInitialized() {
+  if (!storage.initialized) {
+    await createAdminUser();
+    storage.initialized = true;
+  }
+}
 
-export const storage = new DatabaseStorage();
+// Add initialized flag to storage class
+class DatabaseStorageWithInit extends DatabaseStorage {
+  public initialized = false;
+
+  async getUser(id: number): Promise<User | undefined> {
+    await ensureInitialized();
+    return super.getUser(id);
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    await ensureInitialized();
+    return super.getUserByUsername(username);
+  }
+}
+
+// Don't initialize immediately on startup
+// createAdminUser().catch(console.error);
+
+export const storage = new DatabaseStorageWithInit();
