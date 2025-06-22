@@ -699,18 +699,39 @@ async function ensureInitialized() {
   }
 }
 
+// Function to wait for database to wake up and retry operations
+async function withDatabaseRetry<T>(operation: () => Promise<T>, maxRetries = 2): Promise<T> {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (error.message && error.message.includes("endpoint is disabled") && attempt < maxRetries) {
+        console.log(`Database sleeping, attempt ${attempt}/${maxRetries}, waiting 2 seconds...`);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("Max retries exceeded");
+}
+
 // Add initialized flag to storage class
 class DatabaseStorageWithInit extends DatabaseStorage {
   public initialized = false;
 
   async getUser(id: number): Promise<User | undefined> {
-    await ensureInitialized();
-    return super.getUser(id);
+    return withDatabaseRetry(async () => {
+      await ensureInitialized();
+      return super.getUser(id);
+    });
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    await ensureInitialized();
-    return super.getUserByUsername(username);
+    return withDatabaseRetry(async () => {
+      await ensureInitialized();
+      return super.getUserByUsername(username);
+    });
   }
 }
 

@@ -163,7 +163,7 @@ export function setupAuth(app: Express) {
         // Handle database sleep error specifically
         if (error.message && error.message.includes("endpoint is disabled")) {
           console.log("Database is sleeping, authentication failed temporarily");
-          return done(null, false, { message: "Database is temporarily unavailable. Please try again in a moment." });
+          return done(null, false, { message: "Database is waking up. Please wait a few seconds and try again." });
         }
         return done(error);
       }
