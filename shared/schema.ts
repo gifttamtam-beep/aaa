@@ -20,7 +20,7 @@ export const domains = sqliteTable("domains", {
   userId: integer("user_id").notNull(),
   isMonitored: integer("is_monitored", { mode: "boolean" }).default(false).notNull(),
   lastChecked: integer("last_checked", { mode: "timestamp" }),
-  status: text("status").default("unknown").notNull(), // "blocked", "accessible", "unknown"
+  status: text("status").default("unknown").notNull(),
   responseTime: integer("response_time"),
   createdAt: integer("created_at", { mode: "timestamp" }).defaultNow().notNull(),
 });
@@ -28,7 +28,7 @@ export const domains = sqliteTable("domains", {
 export const checkHistory = sqliteTable("check_history", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   domainId: integer("domain_id").notNull(),
-  status: text("status").notNull(), // "blocked", "accessible", "error"
+  status: text("status").notNull(),
   responseTime: integer("response_time"),
   checkedAt: integer("checked_at", { mode: "timestamp" }).defaultNow().notNull(),
 });
