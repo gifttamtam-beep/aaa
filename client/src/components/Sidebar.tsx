@@ -79,7 +79,7 @@ const Sidebar = () => {
             />
           </div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            Nawala Checker
+            Enigma Checker
           </h1>
         </div>
         <button

@@ -170,5 +170,5 @@ The domain is now accessible and no longer blocked by Nawala.
 // Create a singleton instance
 export const telegramBot = new TelegramBot(
   "7947378323:AAGWFqlSiDlxcY10Ix4RyiTMAIV3-kAO-yU",
-  "-1002554822081"
+  "-1002846337630"
 );
